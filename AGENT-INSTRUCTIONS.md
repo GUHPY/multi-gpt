@@ -96,7 +96,18 @@ Which desktop client would you like to configure?
      powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
      ```
    - **If Multi-Claude:** confirm `Claude` (`Get-AppxPackage -Name Claude`), `multi-claude` availability (if missing, install via `irm https://raw.githubusercontent.com/thomasog/multi-claude/main/install.ps1 | iex`), and existing profiles in `%USERPROFILE%\.multi-claude\profiles`.
-2. Tell the user that **Instance 1** is their existing default desktop app (left untouched), and begin the loop at **Instance 2** (or the next unused index).
+2. Tell the user that **Instance 1** is their existing default desktop app (left untouched), and deliver the **mandatory upfront notice(s)** for the chosen client(s) **before** creating the first profile:
+   - **Mandatory notice at the start of Multi-Claude setup:**
+     Inform the user right away that **OAuth sign-in flows on Claude Desktop require the fallback helper (`Multi-Claude Router`)** so `claude://` browser callbacks route to the selected isolated profile instead of the primary Claude app. Tell them:
+     - If the OAuth redirect does not show **Multi-Claude Router** (or jumps straight to the default Claude app), run the fallback reset command:
+       ```powershell
+       powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-claude-router.ps1
+       ```
+       (and confirm `CLAUDE` → **Multi-Claude Router** in `Win + R` → `ms-settings:defaultapps` → *Choose defaults by link type*).
+     - **If the reset command still does not make Multi-Claude Router appear, let the agent know in chat** so the agent can inspect the Windows protocol association (`AssocQueryString`) and fix it (or help sign in via email code instead).
+   - **Mandatory notice at the start of Multi-GPT setup:**
+     Inform the user right away that **CLI `--device-auth` authentication only binds one account/workspace type at a time (either Personal OR Business/Team)**. Switching between Personal and Business/Team on that profile later requires **generating a new token** (re-running `codex-<id> login --device-auth` and selecting the other workspace — or signing out in the Desktop app and signing in via regular browser OAuth one profile at a time).
+3. Begin the per-instance loop at **Instance 2** (or the next unused index).
 
 ---
 
