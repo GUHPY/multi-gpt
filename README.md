@@ -43,14 +43,14 @@ Point your agent at **[`AGENT-INSTRUCTIONS.md`](AGENT-INSTRUCTIONS.md)** (or [`A
 > *"Clone `https://github.com/GUHPY/multigptclaude` and follow `AGENT-INSTRUCTIONS.md` to configure my desktop accounts."*
 
 The agent will:
-1. Ask whether you want to configure **Multi-Claude**, **Multi-GPT**, or **both**.
-2. Walk through each extra instance one by one (`Instance 2`, `Instance 3`, ...) asking only for:
+1. **Scan all local drives first (read-only)** via `scripts/discover-accounts.ps1` to detect any already-authenticated ChatGPT/Codex and Claude accounts with valid tokens — letting you identify your primary accounts, **relocate/reuse** existing accounts without re-authenticating, or add brand-new ones.
+2. Ask whether you want to configure **Multi-Claude**, **Multi-GPT**, or **both** (and surface upfront notes about Claude's OAuth fallback helper and Codex `--device-auth` single-workspace tokens).
+3. Walk through each extra instance one by one (`Instance 2`, `Instance 3`, ...) asking for:
    - **App display name** (e.g. `ChatGPT (work@example.com)` / `Claude (work@example.com)`)
    - **Icon color** (hex or color name)
    - **Install drive** (e.g. `C:`, `D:`, `E:`)
-3. Repeat until you say **done / stop / finish**.
-4. Apply full isolation and maximum telemetry opt-out to every profile.
-5. For **ChatGPT / Codex**, run `codex-<id> login --device-auth` in the background and send the clickable URL + one-time code directly in chat.
+4. Create a dedicated **Start Menu shortcut** with its colored icon and taskbar `AppUserModelID`, apply full isolation and maximum telemetry opt-out, and repeat until you say **done / stop / finish**.
+5. For fresh **ChatGPT / Codex** accounts, run `codex-<id> login --device-auth` in the background and send the clickable URL + one-time code directly in chat.
 6. Register and verify the **OAuth fallback routers** (`Multi-GPT Router` and/or `Multi-Claude Router`) — and give you the exact reset command whenever Windows needs to re-bind `codex://` or `claude://`.
 
 ---
@@ -75,9 +75,12 @@ cd multigptclaude
 # Install multi-gpt into %USERPROFILE%\.multi-gpt and add to PATH
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 
-# Create isolated profiles (optional: --color, --display-name, --drive, --data-root)
+# Discover already-authenticated ChatGPT/Codex and Claude accounts across all local drives (read-only)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\discover-accounts.ps1
+
+# Create isolated profiles (optional: --color, --display-name, --drive, --data-root, --link-codex-home)
 multi-gpt add work     --color 140f99 --display-name "ChatGPT (work)"     --drive C
-multi-gpt add personal --color 990f84 --display-name "ChatGPT (personal)" --drive D
+multi-gpt add personal --color 990f84 --display-name "ChatGPT (personal)" --drive D --link-codex-home "D:\existing\.codex"
 
 # Authenticate each account via device-code auth (avoids port 1455 & browser cookie collisions)
 codex-work login --device-auth
@@ -152,6 +155,7 @@ multigptclaude/
 │   ├── MultiGpt.cs                        # Win32 interop (AppUserModelID, ITaskbarList, badge .ico, PATH)
 │   └── Import-Interop.ps1                 # C# interop loader
 ├── scripts/
+│   ├── discover-accounts.ps1              # Read-only scanner for authenticated GPT & Claude accounts across all drives
 │   ├── register-codex-router.ps1          # Registers / resets Multi-GPT Router (codex://)
 │   ├── register-claude-router.ps1         # Registers / resets Multi-Claude Router (claude://)
 │   └── configure-claude-privacy.ps1       # Max telemetry opt-out, drive junction & metadata for multi-claude

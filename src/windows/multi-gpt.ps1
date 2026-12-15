@@ -9,7 +9,7 @@
 #     Start menu shortcut, and simultaneous terminal launcher `codex-<name>` / `multi-gpt codex <name>`
 
 $ErrorActionPreference = 'Stop'
-$Version = '1.1.0'
+$Version = '1.2.0'
 $Root    = Join-Path $env:USERPROFILE '.multi-gpt'
 $LocalAppData = [Environment]::GetFolderPath('LocalApplicationData')
 $ReservedByWindows = @('CON', 'PRN', 'AUX', 'NUL') + (1..9 | ForEach-Object { "COM$_"; "LPT$_" })
@@ -26,7 +26,7 @@ function Fail([string]$text, [int]$code = 1) { [Console]::Error.WriteLine($text)
 $Usage = @"
 multi-gpt $Version - isolated ChatGPT Desktop + Codex CLI accounts side by side
 
-  multi-gpt add <id> [--color <hex>] [--display-name "<name>"] [--drive <X:>] [--data-root "<dir>"]
+  multi-gpt add <id> [--color <hex>] [--display-name "<name>"] [--drive <X:>] [--data-root "<dir>"] [--link-codex-home "<dir>"]
                                               create or update profile: Start menu shortcut + codex-<id>
   multi-gpt list                              installed profiles, running state, auth state and paths
   multi-gpt open <id>                         open profile (what its Start menu shortcut runs)
@@ -37,15 +37,16 @@ multi-gpt $Version - isolated ChatGPT Desktop + Codex CLI accounts side by side
 
 # --- arguments ---------------------------------------------------------------------------------------
 $Command = $null; $Name = $null; $Color = 'blue'; $ColorGiven = $false
-$DisplayNameArg = $null; $DriveArg = $null; $DataRootArg = $null; $Rest = @()
+$DisplayNameArg = $null; $DriveArg = $null; $DataRootArg = $null; $LinkCodexHomeArg = $null; $Rest = @()
 
 for ($i = 0; $i -lt $args.Count; $i++) {
     if ($Command -eq 'codex' -and $Name) { $Rest = @($args[$i..($args.Count - 1)]); break }
     switch -Regex ([string]$args[$i]) {
-        '^(-c|--color)$'       { if ($i + 1 -ge $args.Count) { Fail '--color needs a value.' 64 }; $Color = [string]$args[++$i]; $ColorGiven = $true; break }
-        '^(-n|--display-name)$'{ if ($i + 1 -ge $args.Count) { Fail '--display-name needs a value.' 64 }; $DisplayNameArg = [string]$args[++$i]; break }
-        '^(-d|--drive)$'       { if ($i + 1 -ge $args.Count) { Fail '--drive needs a drive letter (e.g. D or D:).' 64 }; $DriveArg = [string]$args[++$i]; break }
-        '^--data-root$'        { if ($i + 1 -ge $args.Count) { Fail '--data-root needs a directory path.' 64 }; $DataRootArg = [string]$args[++$i]; break }
+        '^(-c|--color)$'          { if ($i + 1 -ge $args.Count) { Fail '--color needs a value.' 64 }; $Color = [string]$args[++$i]; $ColorGiven = $true; break }
+        '^(-n|--display-name)$'   { if ($i + 1 -ge $args.Count) { Fail '--display-name needs a value.' 64 }; $DisplayNameArg = [string]$args[++$i]; break }
+        '^(-d|--drive)$'          { if ($i + 1 -ge $args.Count) { Fail '--drive needs a drive letter (e.g. D or D:).' 64 }; $DriveArg = [string]$args[++$i]; break }
+        '^--data-root$'           { if ($i + 1 -ge $args.Count) { Fail '--data-root needs a directory path.' 64 }; $DataRootArg = [string]$args[++$i]; break }
+        '^--link-codex-home$'     { if ($i + 1 -ge $args.Count) { Fail '--link-codex-home needs an existing Codex folder path.' 64 }; $LinkCodexHomeArg = [string]$args[++$i]; break }
         '^(-h|--help)$'        { $Command = 'help'; break }
         '^(-v|--version)$'     { $Command = 'version'; break }
         '^-'                   { Fail "Unknown option '$_'.`n`n$Usage" 64 }
@@ -179,9 +180,33 @@ function Set-IsolatedPrivacyEnv([string]$codexDir, [string]$webDir = $null) {
 }
 
 function Initialize-CodexProfile([string]$n) {
+    $dataDir  = Get-DataDir $n
     $webDir   = Get-WebDir $n
     $codexDir = Get-CodexDir $n
-    New-Item -ItemType Directory -Path $webDir, $codexDir -Force | Out-Null
+    New-Item -ItemType Directory -Path $dataDir, $webDir -Force | Out-Null
+
+    if ($LinkCodexHomeArg) {
+        $target = [IO.Path]::GetFullPath($LinkCodexHomeArg.Trim())
+        if (-not (Test-Path -LiteralPath $target -PathType Container)) {
+            Fail "Existing Codex directory not found: $target"
+        }
+        $existingCodex = Get-Item -LiteralPath $codexDir -Force -ErrorAction SilentlyContinue
+        if ($existingCodex) {
+            if ($existingCodex.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                & (Join-Path $env:windir 'System32\cmd.exe') /d /c ('rd "{0}"' -f $codexDir) | Out-Null
+            } else {
+                $items = @(Get-ChildItem -LiteralPath $codexDir -Force -ErrorAction SilentlyContinue)
+                if ($items.Count -gt 0) {
+                    Fail "$codexDir is not empty ($($items.Count) items). Clear or back it up before linking."
+                }
+                Remove-Item -LiteralPath $codexDir -Force
+            }
+        }
+        New-Item -ItemType Junction -Path $codexDir -Target $target | Out-Null
+        Say "  CODEX_HOME linked via NTFS junction -> $target" Green
+    } else {
+        New-Item -ItemType Directory -Path $codexDir -Force | Out-Null
+    }
 
     $cfg = Join-Path $codexDir 'config.toml'
     if (-not (Test-Path -LiteralPath $cfg)) {
