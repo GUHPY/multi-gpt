@@ -1,162 +1,237 @@
-# AI Agent Instructions — Setting Up `multi-gpt`
+# AI Agent Instructions — Multi Desktop Clients for GPT and Claude
 
-This guide instructs any AI coding agent (Antigravity, Claude Code, Codex, Cursor, etc.) on how to install, isolate, configure, and authenticate multiple **ChatGPT Desktop (`OpenAI.Codex`) + Codex CLI** accounts on Windows with **zero telemetry**, **full per-account isolation**, and **simultaneous authenticated Codex terminals**.
+This guide instructs any AI coding agent (**Antigravity**, **Claude Code**, **Codex**, **Cursor**, etc.) on how to interactively install, isolate, harden against telemetry, and configure multiple **ChatGPT Desktop (`OpenAI.Codex`) + Codex CLI** and/or **Claude Desktop + Claude Code** accounts on Windows — including the **OAuth fallback link routers** (`Multi-GPT Router` and `Multi-Claude Router`).
 
-> **Language:** Communicate with the user in whatever language they are using, while keeping all generated config files and technical identifiers clean and standard.
+> **Language:** Communicate with the user in whatever language they are using, while keeping all generated config files, scripts, and technical identifiers clean and standard.
 
 ---
 
-## 1. Mandatory Technical & Isolation Requirements
+## 1. Mandatory Technical & Isolation Standards
 
-Every instance created by the agent **MUST** enforce all of the following mechanisms and verified fixes:
-
-### 1.1 Full Session, Storage, and Auth Isolation
+### 1.1 Multi-GPT (ChatGPT Desktop `OpenAI.Codex` + Codex CLI)
+Every ChatGPT/Codex profile created by the agent **MUST** enforce all of the following verified mechanisms:
 1. **Set `CODEX_ELECTRON_USER_DATA_PATH` AND `--user-data-dir` together (CRITICAL):**
-   - During early bootstrap, `ChatGPT.exe` (`OpenAI.Codex`) explicitly calls `app.setPath("userData", ...)` and forces Electron's `userData` back to `%APPDATA%\Codex` unless `CODEX_ELECTRON_USER_DATA_PATH` is set.
-   - Without `CODEX_ELECTRON_USER_DATA_PATH`, isolated instances still display the default app's saved accounts on the *"Welcome back"* screen.
-   - Both `multi-gpt.ps1` and `codex-url-router.ps1` must set `CODEX_ELECTRON_USER_DATA_PATH = <webDir>` alongside `--user-data-dir="<webDir>"`.
+   - `ChatGPT.exe` calls `app.setPath("userData", ...)` during bootstrap and forces `userData` back to `%APPDATA%\Codex` unless `CODEX_ELECTRON_USER_DATA_PATH` is set.
+   - Without `CODEX_ELECTRON_USER_DATA_PATH`, isolated windows still show the default app's saved accounts ("Welcome back").
+   - Always launch with `CODEX_ELECTRON_USER_DATA_PATH=<webDir>`, `--user-data-dir="<webDir>"`, and `CODEX_HOME=<codexDir>`.
 2. **Store profile data outside `%APPDATA%` / `%LOCALAPPDATA%`:**
-   - Windows MSIX packages virtualize writes inside `AppData` into `Packages\<PackageFamilyName>\LocalCache`, which can be wiped on app reset/reinstall.
-   - On the system drive (`C:`), store data in `%USERPROFILE%\.multi-gpt\data\ChatGPT-<id>`.
-   - On any secondary drive chosen by the user (e.g. `D:`, `E:`), store data in `<Drive>:\multi-gpt\data\ChatGPT-<id>` (via `--drive <X>`) or a custom directory (via `--data-root "<path>"`).
-3. **Dedicated `CODEX_HOME` with file-backed credentials:**
-   - Each instance gets its own `CODEX_HOME` (`<dataDir>\.codex`), isolating `auth.json`, `installation_id`, `state_5.sqlite`, `logs_2.sqlite`, `sessions/`, `cache/`, and `config.toml`.
-   - `cli_auth_credentials_store = "file"` and `mcp_oauth_credentials_store = "file"` **MUST** be set so accounts never collide in Windows Credential Manager and multiple `codex-<id>` terminals can run simultaneously already authenticated.
-4. **Drop inherited environment variables on every launch:**
-   - Clear all inherited `CODEX_*`, `OPENAI_*`, `CHATGPT_*`, and `OTEL_*` variables before setting the target profile's `CODEX_HOME`, `CODEX_ELECTRON_USER_DATA_PATH`, and telemetry opt-out variables.
+   - Avoids MSIX `AppData` virtualization. System drive (`C:`) uses `%USERPROFILE%\.multi-gpt\data\ChatGPT-<id>`; secondary drives use `<Drive>:\multi-gpt\data\ChatGPT-<id>` (`--drive <X>`) or `--data-root "<path>"`.
+3. **Dedicated `CODEX_HOME` with file-backed credentials and telemetry opt-out (UTF-8 WITHOUT BOM):**
+   - PowerShell 5.1's `Set-Content -Encoding UTF8` writes a UTF-8 BOM (`EF BB BF`) that breaks `ChatGPT.exe`'s JS TOML parser (`Invalid TOML document`). Always write `config.toml` via `System.Text.UTF8Encoding($false)` and verify `hasBOM = False`.
+   - Required `config.toml` keys:
+     ```toml
+     cli_auth_credentials_store = "file"
+     mcp_oauth_credentials_store = "file"
 
-### 1.2 Telemetry, Analytics, Feedback, and OTEL Opt-Out
-1. **Per-profile `config.toml` (MUST be written as UTF-8 WITHOUT BOM):**
-   ```toml
-   # Isolated profile configuration managed by multi-gpt
-   # Keeps auth strictly per-profile (file-backed) so multiple Codex terminals & apps run simultaneously.
-   cli_auth_credentials_store = "file"
-   mcp_oauth_credentials_store = "file"
+     [windows]
+     sandbox = "unelevated"
 
-   [windows]
-   sandbox = "unelevated"
+     [analytics]
+     enabled = false
 
-   [analytics]
-   enabled = false
+     [feedback]
+     enabled = false
 
-   [feedback]
-   enabled = false
+     [otel]
+     log_user_prompt = false
+     exporter = "none"
+     trace_exporter = "none"
+     metrics_exporter = "none"
+     ```
+4. **Environment variables & Chromium privacy flags on every launch (`open`, `codex`, `codex://`):**
+   - Drop inherited `CODEX_*`, `OPENAI_*`, `CHATGPT_*`, `OTEL_*`.
+   - Set `CODEX_DISABLE_ANALYTICS=1`, `OPENAI_TELEMETRY_DISABLED=1`, `OTEL_SDK_DISABLED=true`, `OTEL_TRACES_EXPORTER=none`, `OTEL_METRICS_EXPORTER=none`, `OTEL_LOGS_EXPORTER=none`, `DO_NOT_TRACK=1`.
+   - Pass `--disable-crash-reporter --no-pings` to `chatgpt-desktop.exe`.
+5. **Terminal shims in both `%USERPROFILE%\.multi-gpt\bin` and `%USERPROFILE%\.local\bin`:**
+   - Ensures `multi-gpt` and `codex-<id>` work immediately even in already-open Windows Terminal sessions.
 
-   [otel]
-   log_user_prompt = false
-   exporter = "none"
-   trace_exporter = "none"
-   metrics_exporter = "none"
-   ```
-2. **Environment variables applied on Desktop (`open`), CLI (`codex`), and router (`codex://`) launches:**
-   - `CODEX_DISABLE_ANALYTICS=1`
-   - `OPENAI_TELEMETRY_DISABLED=1`
-   - `OTEL_SDK_DISABLED=true`
-   - `OTEL_TRACES_EXPORTER=none`
-   - `OTEL_METRICS_EXPORTER=none`
-   - `OTEL_LOGS_EXPORTER=none`
-   - `DO_NOT_TRACK=1`
-3. **Chromium privacy flags passed to `chatgpt-desktop.exe`:**
-   - `--user-data-dir="<webDir>" --disable-crash-reporter --no-pings`
+### 1.2 Multi-Claude (Claude Desktop + Claude Code)
+Every Claude profile created by the agent **MUST** enforce all of the following:
+1. **Base isolation via [`thomasog/multi-claude`](https://github.com/thomasog/multi-claude):**
+   - Keeps the default Claude Desktop untouched as Instance 1.
+   - Creates each profile with `--claude-code own` so both Electron `--user-data-dir` and `CLAUDE_CONFIG_DIR` (`<dataDir>\.claude`) are strictly isolated per account.
+2. **Maximum telemetry opt-out via `scripts\configure-claude-privacy.ps1`:**
+   - Non-destructively merges Claude's full telemetry opt-out env block into `<dataDir>\.claude\settings.json` (UTF-8 without BOM):
+     - `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`
+     - `DISABLE_TELEMETRY=1`
+     - `DISABLE_ERROR_REPORTING=1`
+     - `DISABLE_BUG_COMMAND=1`
+     - `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1`
+     - `CLAUDE_CODE_SEND_FEEDBACK=0`
+     - `OTEL_SDK_DISABLED=true`
+     - `DO_NOT_TRACK=1`
+   - Supports optional secondary drive placement (`-Drive <X>` via NTFS junction) and optional linking to an existing `.claude` folder (`-LinkExistingConfigDir "<path>"` via NTFS junction so existing history/logs/token counts are preserved).
+   - Writes `profile.json` metadata (`name`, `displayName`, `color`, `dataDir`) so `Multi-Claude Router` displays the user's exact label and color.
 
-### 1.3 Verified Fixes & Pitfalls the Agent Must Respect
-- **UTF-8 without BOM in `config.toml`:** Windows PowerShell 5.1's `Set-Content -Encoding UTF8` writes a UTF-8 BOM (`EF BB BF`). While `codex.exe` (Rust) tolerates it, `ChatGPT.exe`'s JS TOML parser rejects it (`Invalid TOML document`). Always write `config.toml` via `[IO.File]::WriteAllText(..., New-Object System.Text.UTF8Encoding $false)` and verify `hasBOM = False`.
-- **`[windows] sandbox = "unelevated"`:** Preconfigured in `config.toml` so new profiles do not show the *"Windows setup was not completed — Continue without administrator access"* banner.
-- **Terminal shims in both `~/.multi-gpt/bin` and `~/.local/bin`:** `install.ps1` and `multi-gpt.ps1` write `multi-gpt.cmd` and `codex-<id>.cmd` to `%USERPROFILE%\.local\bin` (when present) as well as `%USERPROFILE%\.multi-gpt\bin`, so already-open Windows Terminal sessions pick up new commands immediately without needing a `WM_SETTINGCHANGE` reload.
-- **NEVER launch GUI windows from the agent's shell:** Many Windows agent runners execute on a hidden/isolated desktop (`WinSta0\exebox-*`). Launching `ChatGPT.exe` or `.lnk` shortcuts from that shell opens invisible windows that hold Electron's single-instance lock, causing clicks in the user's real Start Menu to silently exit. **Always let the user open the Start Menu shortcuts directly on their own desktop.**
-- **Dynamic `codex://` fallback router (`Multi-GPT Router`):** Register `scripts\register-codex-router.ps1` at finalization. It dynamically loads every profile from `%USERPROFILE%\.multi-gpt\profiles\*\profile.json`.
+### 1.3 Universal Safety Rules (Both GPT and Claude)
+- **NEVER launch Desktop GUI windows from the agent's shell:** Windows agent runners often run on an isolated desktop (`WinSta0\exebox-*`). Launching `ChatGPT.exe`, `claude.exe`, or `.lnk` shortcuts from the agent shell traps Electron windows on that hidden desktop holding the single-instance lock, making clicks in the user's real Start Menu silently fail. **Always let the user open Start Menu shortcuts directly on their own desktop.**
+- **NEVER print tokens or secrets:** Never print `access_token`, `refresh_token`, `id_token`, API keys, or OAuth callback URLs containing session secrets in chat or logs. When verifying `auth.json`, decode **only** `email` and `chatgpt_plan_type`.
+- **NEVER forge Windows `UserChoice` hashes:** Use only documented registry registrations (`HKCU\Software\Classes`, `HKCU\Software\RegisteredApplications`, `SHChangeNotify`) and direct the user to `ms-settings:defaultapps` when Windows 11 requires user confirmation.
 
 ---
 
-## 2. Mandatory Interactive Workflow
+## 2. Mandatory Interactive Onboarding Workflow
 
 Follow this exact step-by-step workflow with the user.
 
-### Step 0 — Preflight & Base Install
-1. Run a read-only environment check:
-   - Confirm `OpenAI.Codex` is installed (`Get-AppxPackage -Name OpenAI.Codex`) and `%LOCALAPPDATA%\Microsoft\WindowsApps\chatgpt-desktop.exe` exists.
-   - Check `codex --version` (or bundled `app\resources\codex.exe`).
-   - List available filesystem drives (`Get-PSDrive -PSProvider FileSystem | Select-Object Name, Free`) so you can validate the user's install drive choice.
-   - Check if any profiles already exist under `%USERPROFILE%\.multi-gpt\profiles` (if so, start numbering at the next instance index).
-2. Install/update `multi-gpt`:
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
-   ```
-3. Briefly tell the user that **Instance 1** is their existing default ChatGPT Desktop (left untouched), and begin the loop at **Instance 2** (or the next available index).
+### Step 0 — Choose Target Client(s) First
+**Always start onboarding by asking the user which desktop client(s) they want to configure:**
+
+```text
+Which desktop client would you like to configure?
+1. Multi-Claude (Claude Desktop + Claude Code)
+2. Multi-GPT (ChatGPT Desktop + Codex CLI)
+3. Both (Multi-Claude and Multi-GPT)
+```
+
+> If the user chooses **Both**, complete one client's instance loop first (or let them choose the order), then run the exact same loop for the second client, and finalize both at the end.
 
 ---
 
-### Step 1 — Per-Instance Creation & Device-Auth Loop (Repeat Until User Finishes)
+### Step 1 — Preflight & Base Install (For Chosen Client(s))
+1. Run read-only checks for the selected client(s):
+   - Available drives: `Get-PSDrive -PSProvider FileSystem | Select-Object Name, Free`.
+   - **If Multi-GPT:** confirm `OpenAI.Codex` (`Get-AppxPackage -Name OpenAI.Codex`), `%LOCALAPPDATA%\Microsoft\WindowsApps\chatgpt-desktop.exe`, `codex --version`, and existing profiles in `%USERPROFILE%\.multi-gpt\profiles`. Install/update with:
+     ```powershell
+     powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+     ```
+   - **If Multi-Claude:** confirm `Claude` (`Get-AppxPackage -Name Claude`), `multi-claude` availability (if missing, install via `irm https://raw.githubusercontent.com/thomasog/multi-claude/main/install.ps1 | iex`), and existing profiles in `%USERPROFILE%\.multi-claude\profiles`.
+2. Tell the user that **Instance 1** is their existing default desktop app (left untouched), and begin the loop at **Instance 2** (or the next unused index).
 
-Repeat steps **1A through 1D** for each instance (`Instance 2`, `Instance 3`, `Instance 4`, ...):
+---
 
-#### 1A. Ask the User for Instance Details
-Prompt the user cleanly with these three fields (localized to the user's language if they are not speaking English):
+### Step 2 — Per-Instance Interactive Loop (Same Flow for Both GPT and Claude)
 
+Repeat **2A through 2D** for each instance (`Instance 2`, `Instance 3`, `Instance 4`, ...) until the user says they are finished (`done` / `stop` / `finish` / `that's all`).
+
+#### 2A. Ask for Instance Details
+Use the exact same three core questions for both clients (localized to the user's language if needed):
+
+For **Multi-GPT**:
 ```text
-For instance <N>:
+For ChatGPT instance <N>:
 - App display name: (suggested: ChatGPT (<email or label>))
 - Icon color (hex, e.g. #990f0f, #990f84, #140f99, #ccad00, or color name):
 - Install drive (available: C:, D:, ... — default: C:):
 
-(Reply "done" / "stop" / "finish" when all accounts are configured.)
+(Reply "done" / "stop" / "finish" when all ChatGPT accounts are configured.)
 ```
 
-> When the user indicates they are finished (e.g. *"done"*, *"stop"*, *"finish"*, *"that's all"*), exit the loop and proceed to **Step 2 (Finalization)**.
+For **Multi-Claude**:
+```text
+For Claude instance <N>:
+- App display name: (suggested: Claude (<email or label>))
+- Icon color (hex, e.g. #5B3A8E, #609c00, #140f99, #ccad00, or color name):
+- Install drive (available: C:, D:, ... — default: C:):
+- Optional: existing .claude config folder to link (leave blank for a fresh isolated folder):
 
-#### 1B. Create the Isolated Profile
-1. Derive a clean, unique CLI `<id>` (`^[A-Za-z0-9_-]{1,32}$`) from the display name (e.g. `ChatGPT (work@example.com)` → `work`; `ChatGPT (team)` → `team`). If an ID already exists, append a numeric suffix or confirm with the user.
-2. Run `multi-gpt add`:
-   ```powershell
-   multi-gpt add <id> --color <hex> --display-name "<Display Name>" --drive <Drive>
-   ```
-   *(If the user provided a full custom directory instead of a drive letter, use `--data-root "<path>"`.)*
-3. Confirm `profile.json`, `icon.ico`, Start Menu `.lnk`, `config.toml` (no BOM), and `codex-<id>.cmd` were created cleanly.
+(Reply "done" / "stop" / "finish" when all Claude accounts are configured.)
+```
 
-#### 1C. Authenticate via CLI `--device-auth` and Send Link + Code in Chat
-1. Start the login command in the **background** (non-blocking background task):
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.multi-gpt\app\multi-gpt.ps1" codex <id> login --device-auth
-   ```
-2. Capture its initial output to extract:
-   - **URL:** `https://auth.openai.com/codex/device`
-   - **One-time code:** `XXXX-XXXX` (expires in 15 minutes)
-3. **Send both the clickable URL and the code directly in chat** (so the user never struggles with terminal copy/paste), clearly naming which instance is being logged in:
-   ```text
-   Sign-in for instance <N> — <Display Name> (`codex-<id>`):
-   - Link: https://auth.openai.com/codex/device
-   - Code: `XXXX-XXXX`
+> When the user says they are finished, exit the loop (moving to the second client if they chose **Both**, or straight to **Step 3 — OAuth Fallback Router & Final Audit**).
 
-   Tip: open in an incognito/private window or the matching browser profile to avoid cookie mix-ups. Let me know once you finish (or wait for automatic confirmation here).
-   ```
-4. Once the background login task finishes with exit code `0` (or the user confirms completion):
-   - Verify with `codex-<id> login status`.
-   - Decode **ONLY** `email` and `https://api.openai.com/auth -> chatgpt_plan_type` from the JWT payload in `<codexDir>\auth.json` (**NEVER print `access_token`, `refresh_token`, `id_token`, or any secret**).
-   - Confirm to the user: `✓ <Display Name> signed in as <email> (plan: <plan>)`.
-   - If the user accidentally signed into the wrong account, offer to run `codex-<id> logout` and re-run `--device-auth` before moving on.
+#### 2B. Create & Harden the Isolated Profile
 
-#### 1D. Prompt for the Next Instance
-Immediately increment `<N>` to `<N + 1>` and repeat **1A** until the user says to finish.
+Derive a clean, unique CLI `<id>` (`^[A-Za-z0-9_-]{1,32}$`) from the display name.
+
+- **If Multi-GPT:**
+  ```powershell
+  multi-gpt add <id> --color <hex> --display-name "<Display Name>" --drive <Drive>
+  ```
+  *(Use `--data-root "<path>"` if the user supplied a custom directory path.)*
+  Verify `profile.json`, `icon.ico`, Start Menu `.lnk`, `config.toml` (`hasBOM = False`), and `codex-<id>.cmd`.
+
+- **If Multi-Claude:**
+  ```powershell
+  multi-claude add <id> --color <hex> --claude-code own
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\configure-claude-privacy.ps1 `
+    -Profile <id> -Color <hex> -DisplayName "<Display Name>" -Drive <Drive>
+  ```
+  *(Add `-LinkExistingConfigDir "<path>"` if the user provided an existing `.claude` directory to preserve.)*
+  *(If `<Display Name>` differs from `Claude <id>`, optionally rename the Start Menu `.lnk` in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\` to `<Display Name>.lnk` so the Start Menu shows the exact display name.)*
+  Verify `<dataDir>\.claude\settings.json` contains the telemetry opt-out `env` block (UTF-8 without BOM) and `profile.json` exists.
+
+#### 2C. Authenticate the Instance
+
+- **If Multi-GPT (CLI `--device-auth` — mandatory flow):**
+  1. Launch login in the **background** (non-blocking):
+     ```powershell
+     powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.multi-gpt\app\multi-gpt.ps1" codex <id> login --device-auth
+     ```
+  2. Read the initial output to extract:
+     - **URL:** `https://auth.openai.com/codex/device`
+     - **One-time code:** `XXXX-XXXX` (expires in 15 minutes)
+  3. **Send both the clickable URL and code directly in chat:**
+     ```text
+     Sign-in for ChatGPT instance <N> — <Display Name> (`codex-<id>`):
+     - Link: https://auth.openai.com/codex/device
+     - Code: `XXXX-XXXX`
+
+     Tip: open in an incognito/private window or the matching browser profile to avoid cookie mix-ups. Let me know once you finish (or wait for automatic confirmation here).
+     ```
+  4. When the background task exits with code `0` (or the user confirms):
+     - Run `codex-<id> login status`.
+     - Decode **ONLY** `email` and `chatgpt_plan_type` from `<codexDir>\auth.json` (**never print tokens**).
+     - Confirm: `✓ <Display Name> signed in as <email> (plan: <plan>)`.
+     - If the wrong account was authorized, offer `codex-<id> logout` and re-run `--device-auth`.
+
+- **If Multi-Claude:**
+  - Explain clearly that the user should open the Start Menu shortcut `<Display Name>` directly on their desktop (do **not** launch it from the agent shell) and sign in via:
+    - **Email verification code** (fastest, works immediately without OAuth redirects), **or**
+    - **Browser OAuth** using **Multi-Claude Router** (configured in Step 3 below).
+  - If the user also wants Claude Code CLI logged in right away, remind them they can run `multi-claude code <id>` in their terminal.
+
+#### 2D. Advance to Next Instance
+Increment `<N>` to `<N + 1>` and return to **2A** until the user says to finish.
 
 ---
 
-### Step 2 — Finalization & Full Audit (When User Says Done)
+### Step 3 — OAuth Fallback Router Setup, Verification & Reset Protocol
 
-1. **Register the dynamic `codex://` fallback router (`Multi-GPT Router`):**
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-codex-router.ps1
-   ```
-2. **Verify every configured profile:**
-   - Run `multi-gpt doctor` and `multi-gpt list`.
-   - Confirm for every profile:
-     - Start Menu `.lnk` exists with `AppUserModelID = MultiGPT.<id>` and non-empty `icon.ico`.
-     - `config.toml` has `hasBOM = False`, `cli_auth_credentials_store = "file"`, `[windows] sandbox = "unelevated"`, `[analytics] enabled = false`, `[feedback] enabled = false`, `[otel] exporter = "none"`.
-     - `codex-<id> login status` returns `Logged in using ChatGPT` (plus verified email & plan, without printing any tokens).
-3. **Do NOT launch Desktop GUI windows from the agent shell.**
-4. **Deliver a concise final summary:**
-   - Summary table: `Instance | Display Name | Color | Account / Plan | Data Path / CODEX_HOME | Terminal Command`.
-   - Tell the user to open the Start Menu shortcuts directly on their desktop (and pin the colored icons to the taskbar), and that they can run all `codex-<id>` terminals simultaneously.
-   - Brief notes:
-     - **Default `codex://` handler on Windows 11:** to make `codex://` links open the **Multi-GPT Router**, open `Win + R` → `ms-settings:defaultapps` → *Choose defaults by link type* → `CODEX` → select **Multi-GPT Router** → *Set default*.
-     - **Switching workspaces (Team/Business ↔ Personal):** tokens issued via `--device-auth` are scoped to the workspace chosen at sign-in (`HTTP 401 Unauthorized` on in-app workspace switch). To switch workspaces later, either re-run `codex-<id> login --device-auth` picking the other workspace, or sign out in the Desktop app and sign in via the regular browser OAuth flow (one profile at a time because of localhost port `1455`).
-     - **MSIX toast notifications:** notification action buttons target the exact profile; clicking the notification body activates the MSIX package's default window (Windows WinRT/MSIX limitation — use the buttons or the colored taskbar icon).
+Every time you finish configuring accounts — or whenever the user reports that OAuth login redirects straight to the primary desktop app instead of opening the fallback picker — you **MUST** handle the Windows protocol router:
+
+#### 3A. Register (or Reset) the Fallback Router
+Run the registration script(s) for the configured client(s):
+
+- **For Multi-Claude (`claude://`):**
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-claude-router.ps1
+  ```
+- **For Multi-GPT (`codex://`):**
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-codex-router.ps1
+  ```
+
+#### 3B. Inspect `Resolved ProgId` and Guide Windows 11 Confirmation
+Both scripts inspect Windows' active protocol association via `AssocQueryString` and print:
+- `Resolved ProgId:`
+- `Resolved Command:`
+
+Check the result:
+- **If `Resolved ProgId` is `MultiClaude.URL` (or `MultiGPT.URL`):** the fallback router is active and ready.
+- **If `Resolved ProgId` is NOT `MultiClaude.URL` / `MultiGPT.URL`** (common on Windows 11 because signed `UserChoice` prevents scripts from silently overriding an existing default, or after an MSIX app auto-update):
+  1. Tell the user clearly that Windows 11 requires one manual click to lock in the fallback handler.
+  2. Give them the exact 3-step confirmation:
+     - Press **`Win + R`**, type **`ms-settings:defaultapps`**, press **Enter**.
+     - Scroll down and click **Choose defaults by link type**.
+     - Search **`CLAUDE`** (or **`CODEX`**) → select **Multi-Claude Router** (or **Multi-GPT Router**) → click **Set default**.
+  3. **Always give the user the standalone reset command** so they can recover anytime an MSIX auto-update breaks the fallback later:
+     - Claude reset: `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-claude-router.ps1`
+     - GPT reset: `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-codex-router.ps1`
+  4. If the user still cannot trigger the OAuth callback (e.g. a browser cached *"Always open Claude"*), remind them that **Claude email-code sign-in** and **Codex `codex-<id> login --device-auth`** bypass protocol callbacks completely.
+
+---
+
+### Step 4 — Final Audit & Summary
+
+1. **Audit configured profiles:**
+   - **Multi-GPT:** Run `multi-gpt doctor` and `multi-gpt list`. Verify for every profile: Start Menu `.lnk` + `AppUserModelID = MultiGPT.<id>`, `icon.ico`, `config.toml` (`hasBOM = False`, `cli_auth_credentials_store = "file"`, `[windows] sandbox = "unelevated"`, analytics/feedback/otel disabled), and `codex-<id> login status`.
+   - **Multi-Claude:** Run `multi-claude doctor` and `multi-claude list`. Verify for every profile: Start Menu `.lnk` + `icon.ico`, `<dataDir>\.claude\settings.json` has all 8 telemetry opt-out env vars (`hasBOM = False`), and `profile.json` exists for `Multi-Claude Router`.
+2. **Do NOT launch Desktop GUI windows from the agent shell.**
+3. **Deliver a concise final summary table** showing:
+   - `Client | Instance | Display Name | Color | Account / Status | Data Path | Terminal Command`
+4. Include quick reminders:
+   - Open the Start Menu shortcuts directly on the desktop and pin the colored icons to the taskbar.
+   - Run simultaneous terminals via `codex-<id>` and/or `multi-claude code <id>`.
+   - For ChatGPT workspace switching (Business/Team ↔ Personal): `--device-auth` tokens are scoped to the workspace chosen at sign-in (`HTTP 401` on in-app switch); re-run `codex-<id> login --device-auth` choosing the other workspace or sign in via regular browser OAuth (one profile at a time because of localhost port `1455`).
+   - Keep the fallback router reset command handy in case a Windows MSIX auto-update resets `claude://` or `codex://`.

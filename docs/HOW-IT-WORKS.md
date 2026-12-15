@@ -1,6 +1,6 @@
-# How `multi-gpt` Works
+# How It Works — Multi Desktop Clients for GPT and Claude
 
-Technical overview of how `multi-gpt` isolates ChatGPT Desktop (`OpenAI.Codex`) and Codex CLI on Windows without modifying or patching official binaries.
+Technical overview of how this repository isolates **ChatGPT Desktop (`OpenAI.Codex`) + Codex CLI** and **Claude Desktop + Claude Code** on Windows without modifying or patching official binaries. For the dedicated Multi-Claude walkthrough and full 8-variable Claude privacy matrix, also see [`MULTI-CLAUDE.md`](MULTI-CLAUDE.md).
 
 ---
 
@@ -94,9 +94,10 @@ Disabling telemetry does **not** interfere with local session transcripts (`<COD
 
 ---
 
-## 5. Dynamic `codex://` Protocol Fallback Router
+## 5. Dynamic Protocol Fallback Routers (`codex://` and `claude://`)
 
-Windows MSIX protocol registrations (`codex://`) route to the default packaged app instance.
+Windows MSIX protocol registrations (`codex://` for ChatGPT Desktop and `claude://` for Claude Desktop) always route to the default packaged app instance.
 
-- `src/windows/codex-url-router.ps1` (registered as `MultiGPT.URL` / **Multi-GPT Router** by `scripts/register-codex-router.ps1`) dynamically loads all profiles from `%USERPROFILE%\.multi-gpt\profiles\*\profile.json`, shows a dark topmost WinForms picker with `[running]` indicators and `1`–`9` / `Esc` hotkeys, and forwards `--single-argument "<url>"` with the chosen profile's `CODEX_HOME`, `CODEX_ELECTRON_USER_DATA_PATH`, `--user-data-dir`, and telemetry opt-out variables.
-- Because Windows 11 protects protocol defaults via signed `UserChoice`, set **Multi-GPT Router** as default once in **Settings → Default apps → Choose defaults by link type → `CODEX`** (`Win + R` → `ms-settings:defaultapps`).
+- **Multi-GPT Router (`codex://`):** `src/windows/codex-url-router.ps1` (registered as `MultiGPT.URL` by `scripts/register-codex-router.ps1`) dynamically loads all profiles from `%USERPROFILE%\.multi-gpt\profiles\*\profile.json`, shows a dark topmost WinForms picker with `[running]` indicators and `1`–`9` / `Esc` hotkeys, and forwards `--single-argument "<url>"` with the chosen profile's `CODEX_HOME`, `CODEX_ELECTRON_USER_DATA_PATH`, `--user-data-dir`, and telemetry opt-out variables.
+- **Multi-Claude Router (`claude://`):** `src/windows/claude-url-router.ps1` (registered as `MultiClaude.URL` by `scripts/register-claude-router.ps1`) dynamically loads all profiles from `%USERPROFILE%\.multi-claude\profiles\*` (reading `profile.json` created by `scripts/configure-claude-privacy.ps1`), shows the same dark topmost picker, and launches the chosen Claude profile with `--user-data-dir`, `CLAUDE_CONFIG_DIR`, Claude's full telemetry opt-out environment variables, and `-- "<url>"`.
+- **Windows 11 `UserChoice` confirmation & reset:** Windows 11 protects protocol defaults via signed `UserChoice` hashes. Running either `register-*-router.ps1` script clears stale subkeys, registers the ProgID and `RegisteredApplications` entry, notifies Windows Shell (`SHChangeNotify`), and prints the active `AssocQueryString` result. If the resolved ProgID is not `MultiGPT.URL` / `MultiClaude.URL` (for instance on first setup or after an MSIX auto-update), confirm once in `Win + R` → `ms-settings:defaultapps` → *Choose defaults by link type* → `CODEX` / `CLAUDE` → select the router → *Set default*.

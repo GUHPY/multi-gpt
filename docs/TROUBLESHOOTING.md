@@ -1,6 +1,6 @@
 # Troubleshooting & Known Limitations
 
-Every edge case encountered while building and running `multi-gpt` on Windows, with root causes and verified solutions.
+Every edge case encountered while building and running isolated ChatGPT Desktop (`multi-gpt`) and Claude Desktop (`multi-claude`) profiles on Windows, with root causes and verified solutions.
 
 ---
 
@@ -43,6 +43,20 @@ Every edge case encountered while building and running `multi-gpt` on Windows, w
 - **Cause:** `ChatGPT.exe` passes a fixed GUID to Electron's `new Tray(icon, guid)` on Windows, so Windows deduplicates all instances into one tray slot.
 - **Behavior:** Use the separate colored taskbar buttons (`MultiGPT.<id>`) to distinguish and switch between running profiles.
 
-### `codex://` links stop opening Multi-GPT Router after an app update
-- **Cause:** MSIX app updates can reset Windows' `UserChoice` for the `codex://` protocol back to the default package.
-- **Fix:** Re-run `powershell -ExecutionPolicy Bypass -File .\scripts\register-codex-router.ps1`, then set **Multi-GPT Router** as default under `Win + R` → `ms-settings:defaultapps` → *Choose defaults by link type* → `CODEX`.
+### `codex://` or `claude://` links stop opening the Fallback Router after an app update
+- **Cause:** Windows MSIX auto-updates (for either ChatGPT Desktop or Claude Desktop) can reset Windows' `UserChoice` for `codex://` or `claude://` back to the primary app, or a browser may have saved *"Always open"* directly to the default package.
+- **Fix:**
+  1. Run the matching reset script:
+     ```powershell
+     # Reset Multi-Claude Router (claude://)
+     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-claude-router.ps1
+
+     # Reset Multi-GPT Router (codex://)
+     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-codex-router.ps1
+     ```
+  2. Check the `Resolved ProgId:` output. If it is not `MultiClaude.URL` / `MultiGPT.URL`, press `Win + R` → `ms-settings:defaultapps` → **Choose defaults by link type** → search `CLAUDE` or `CODEX` → select **Multi-Claude Router** / **Multi-GPT Router** → **Set default**.
+  3. **Alternative sign-in without protocol callbacks:** on Claude Desktop, choose **Continue with email** (one-time email code); on ChatGPT / Codex, use `codex-<id> login --device-auth`.
+
+### All running Claude Desktop instances show identical monochrome icons in the system tray
+- **Cause:** Claude Desktop's MSIX package renders a single bundled monochrome tray icon across instances.
+- **Behavior:** Use the separate colored taskbar buttons (`MultiClaude.<id>`) to tell running Claude profiles apart.

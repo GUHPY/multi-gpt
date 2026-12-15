@@ -1,99 +1,178 @@
-# multi-gpt
+<p align="center">
+  <img src="assets/banner.svg" alt="Multi Desktop Clients for GPT and Claude" width="100%" />
+</p>
 
-**Run multiple fully isolated ChatGPT Desktop (`OpenAI.Codex`) and Codex CLI accounts side by side on Windows.**
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22c55e.svg?style=flat-square" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows 10/11" />
+  <img src="https://img.shields.io/badge/ChatGPT%20Desktop-Multi--GPT-10A37F?style=flat-square" alt="ChatGPT Desktop" />
+  <img src="https://img.shields.io/badge/Claude%20Desktop-Multi--Claude-D97757?style=flat-square" alt="Claude Desktop" />
+  <img src="https://img.shields.io/badge/Telemetry-Opt--Out-0f172a?style=flat-square" alt="Telemetry Opt-Out" />
+  <img src="https://img.shields.io/badge/Setup-AI%20Agent%20Ready-7c3aed?style=flat-square" alt="AI Agent Ready" />
+</p>
 
-Each profile gets:
+# Multi Desktop Clients for GPT and Claude
 
-- **Isolated Electron & browser state** (`--user-data-dir` + `CODEX_ELECTRON_USER_DATA_PATH`) stored outside `%APPDATA%` / `%LOCALAPPDATA%` to avoid MSIX virtualization.
-- **Isolated `CODEX_HOME` with file-backed credentials** (`cli_auth_credentials_store = "file"` and `mcp_oauth_credentials_store = "file"`) so multiple **Codex CLI terminals** and Desktop instances run simultaneously, already authenticated, with no Windows Credential Manager collisions.
-- **Telemetry, analytics, feedback, and OpenTelemetry (OTEL) disabled** via `config.toml` (UTF-8 without BOM), sanitized environment variables, and Chromium launch flags (`--disable-crash-reporter --no-pings`).
-- **Preconfigured unelevated Windows sandbox** (`[windows] sandbox = "unelevated"`) to avoid repeated UAC / setup-interrupted banners on fresh profiles.
-- **Custom display name, custom install drive/root, colored badge icon, and separate taskbar button** (`AppUserModelID` `MultiGPT.<id>`) generated from the official installed white glyph — no patched binaries, so official app updates keep working automatically.
-- **Dynamic `codex://` protocol fallback router (`Multi-GPT Router`)** to pick which profile receives browser OAuth callbacks or deep links.
-- **Turnkey AI-agent setup guide** ([AGENT-INSTRUCTIONS.md](AGENT-INSTRUCTIONS.md)) so any coding agent can interactively create, isolate, and authenticate all of your accounts via `codex-<id> login --device-auth`.
+Built for people who genuinely **love the native desktop app experience** — and want to run multiple **ChatGPT Desktop (`OpenAI.Codex`)** and **Claude Desktop** accounts side by side on Windows without signing in and out, without patching official binaries, and without sharing sessions or telemetry between profiles.
 
----
-
-## AI-Assisted Setup (Recommended)
-
-Clone this repository and ask your coding agent:
-
-> *"Read `AGENT-INSTRUCTIONS.md` and set up multi-gpt on my PC."*
-
-The agent will install `multi-gpt`, ask you for the **display name**, **icon color**, and **install drive** for each additional instance (Instance 2, Instance 3, ...), run `codex-<id> login --device-auth`, send you the clickable link and one-time code in chat, verify each account, and repeat until you say you're done.
+Instead of pushing you into web tabs or third-party wrappers, this repository gives you isolated native desktop instances with color-coded taskbar icons, simultaneous authenticated CLIs (`codex-<id>` and `multi-claude code <id>`), maximum telemetry opt-out, optional secondary-drive storage, and native **OAuth fallback link routers** (`Multi-GPT Router` for `codex://` and `Multi-Claude Router` for `claude://`) for users who prefer signing in with OAuth.
 
 ---
 
-## Requirements
+## Highlights
 
-- **Windows 10 or 11** (Windows PowerShell 5.1, zero external dependencies, no admin rights required)
-- **ChatGPT Desktop (`OpenAI.Codex`)** installed with the `chatgpt-desktop.exe` app execution alias
-- **Codex CLI** (`codex` on `PATH`, or the bundled `codex.exe` inside `OpenAI.Codex`)
+- **Native Desktop First:** Keeps your default ChatGPT Desktop and Claude Desktop apps untouched while spinning up dedicated, color-coded native desktop profiles with separate Windows taskbar buttons (`AppUserModelID`).
+- **True Per-Account Isolation:**
+  - **ChatGPT Desktop (`multi-gpt`):** Isolates `CODEX_ELECTRON_USER_DATA_PATH`, `--user-data-dir`, and `CODEX_HOME` (with file-backed credentials, UTF-8 without BOM `config.toml`, and `[windows] sandbox = "unelevated"`).
+  - **Claude Desktop (`multi-claude` + privacy kit):** Built on [`thomasog/multi-claude`](https://github.com/thomasog/multi-claude) with isolated `--user-data-dir` and `CLAUDE_CONFIG_DIR`, plus our privacy/isolation layer (`scripts/configure-claude-privacy.ps1`) supporting secondary drives and optional NTFS junctions to existing `.claude` folders.
+- **Maximum Telemetry Opt-Out:**
+  - **ChatGPT / Codex:** Disables analytics, feedback, OpenTelemetry exporters, prompt logging, crash reporting, and pings (`config.toml` + environment variables + Chromium flags).
+  - **Claude Desktop / Claude Code:** Goes even further with Claude's full opt-out matrix (`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING`, `DISABLE_BUG_COMMAND`, `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY`, `CLAUDE_CODE_SEND_FEEDBACK`, `OTEL_SDK_DISABLED`, `DO_NOT_TRACK`).
+- **Simultaneous Authenticated Terminals:** Run `codex-<id>` and `multi-claude code <id>` across multiple accounts concurrently in separate terminals without credential collisions.
+- **OAuth Fallback Link Routers Included:** Native dark WinForms pickers (`Multi-GPT Router` for `codex://` and `Multi-Claude Router` for `claude://`) intercept OAuth sign-in callbacks and deep links and route them straight to the exact isolated profile — plus one-command reset scripts if a Windows MSIX auto-update resets your default protocol handler.
+- **Zero-Dependency Windows Implementation:** Pure Windows PowerShell 5.1 + tiny inline C# Win32 interop (`MultiGpt.cs`). Official MSIX apps update normally.
 
-## Manual Installation
+---
+
+## AI-Assisted Onboarding (Recommended)
+
+This repository is designed to be set up interactively by any AI coding agent (**Antigravity**, **Claude Code**, **Codex**, **Cursor**, etc.).
+
+Point your agent at **[`AGENT-INSTRUCTIONS.md`](AGENT-INSTRUCTIONS.md)** (or [`AGENTS.md`](AGENTS.md)) with a prompt like:
+
+> *"Clone `https://github.com/GUHPY/multigptclaude` and follow `AGENT-INSTRUCTIONS.md` to configure my desktop accounts."*
+
+The agent will:
+1. Ask whether you want to configure **Multi-Claude**, **Multi-GPT**, or **both**.
+2. Walk through each extra instance one by one (`Instance 2`, `Instance 3`, ...) asking only for:
+   - **App display name** (e.g. `ChatGPT (work@example.com)` / `Claude (work@example.com)`)
+   - **Icon color** (hex or color name)
+   - **Install drive** (e.g. `C:`, `D:`, `E:`)
+3. Repeat until you say **done / stop / finish**.
+4. Apply full isolation and maximum telemetry opt-out to every profile.
+5. For **ChatGPT / Codex**, run `codex-<id> login --device-auth` in the background and send the clickable URL + one-time code directly in chat.
+6. Register and verify the **OAuth fallback routers** (`Multi-GPT Router` and/or `Multi-Claude Router`) — and give you the exact reset command whenever Windows needs to re-bind `codex://` or `claude://`.
+
+---
+
+## Manual Quick Start
+
+### Requirements
+- Windows 10 or Windows 11
+- Official **ChatGPT Desktop (`OpenAI.Codex`)** for Multi-GPT and/or official **Claude Desktop (`Claude`)** for Multi-Claude
+- Optional: `codex` CLI and/or `claude` CLI on `PATH`
+
+### 1. Clone the repository
 
 ```powershell
-git clone https://github.com/GUHPY/multi-gpt.git
-cd multi-gpt
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+git clone https://github.com/GUHPY/multigptclaude.git
+cd multigptclaude
 ```
 
-Register the dynamic `codex://` protocol fallback router:
+### 2. Multi-GPT (ChatGPT Desktop + Codex CLI)
 
 ```powershell
+# Install multi-gpt into %USERPROFILE%\.multi-gpt and add to PATH
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+
+# Create isolated profiles (optional: --color, --display-name, --drive, --data-root)
+multi-gpt add work     --color 140f99 --display-name "ChatGPT (work)"     --drive C
+multi-gpt add personal --color 990f84 --display-name "ChatGPT (personal)" --drive D
+
+# Authenticate each account via device-code auth (avoids port 1455 & browser cookie collisions)
+codex-work login --device-auth
+codex-personal login --device-auth
+
+# Open simultaneous Codex terminals on different accounts
+codex-work
+codex-personal
+
+# Optional: register (or reset) the codex:// OAuth fallback router
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-codex-router.ps1
 ```
 
-## Commands
+Other `multi-gpt` commands: `multi-gpt list`, `multi-gpt open <id>`, `multi-gpt codex <id> [args]`, `multi-gpt doctor`, `multi-gpt rename <id> --display-name "<name>"`, `multi-gpt remove <id> [--purge]`.
+
+### 3. Multi-Claude (Claude Desktop + Claude Code + Privacy Kit)
+
+Built on top of [`thomasog/multi-claude`](https://github.com/thomasog/multi-claude) with our privacy, drive placement, junction linking, and OAuth router additions (full walkthrough in [`docs/MULTI-CLAUDE.md`](docs/MULTI-CLAUDE.md)):
 
 ```powershell
-# Create or update isolated profiles (custom color, display name, and drive/root)
-multi-gpt add work     --color 140f99 --display-name "ChatGPT (work@example.com)" --drive C
-multi-gpt add personal --color 990f0f --display-name "ChatGPT (personal)"         --drive D
-multi-gpt add team     --color ccad00 --display-name "ChatGPT (team)"             --data-root "E:\multi-gpt"
+# 1. Install multi-claude (once)
+irm https://raw.githubusercontent.com/thomasog/multi-claude/main/install.ps1 | iex
 
-# List profiles, Desktop running state, Codex auth state, and data paths
-multi-gpt list
+# 2. Create an isolated Claude Desktop + Claude Code profile
+multi-claude add work --color 609c00 --claude-code own
 
-# Authenticate each profile via CLI (recommended: --device-auth avoids browser cookie/port 1455 conflicts)
-codex-work login --device-auth
-codex-personal login --device-auth
-codex-team login --device-auth
+# 3. Apply maximum telemetry opt-out, optional secondary drive, optional existing .claude link & router metadata
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\configure-claude-privacy.ps1 `
+  -Profile work -Color 609c00 -DisplayName "Claude (work)" -Drive C
 
-# Run multiple Codex CLI terminals simultaneously on different accounts
-codex-work
-codex-personal
-codex-team
-# or: multi-gpt codex <id> [arguments]
+# 4. Run Claude Code simultaneously on that profile
+multi-claude code work
 
-# Inspect installation, profiles, open windows, and taskbar IDs
-multi-gpt doctor
-
-# Remove Start menu shortcut and terminal shims (keeps profile data on disk)
-multi-gpt remove <id>
+# 5. Register (or reset) the claude:// OAuth fallback router
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-claude-router.ps1
 ```
+
+---
+
+## OAuth Fallback Routers (Reset Command)
+
+Windows MSIX app updates can reset the default handler for `codex://` or `claude://` back to the primary app. If clicking an OAuth browser callback stops opening the profile picker, run the matching reset command:
+
+```powershell
+# Reset Multi-Claude Router (claude://)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-claude-router.ps1
+
+# Reset Multi-GPT Router (codex://)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-codex-router.ps1
+```
+
+Then confirm the default once in Windows 11:
+`Win + R` → `ms-settings:defaultapps` → **Choose defaults by link type** → search `CLAUDE` or `CODEX` → select **Multi-Claude Router** / **Multi-GPT Router** → **Set default**.
+
+---
 
 ## Repository Structure
 
 ```text
-multi-gpt/
-├── AGENTS.md                        # Automatic entrypoint for coding agents
-├── AGENT-INSTRUCTIONS.md            # Complete interactive setup & auth protocol for AI agents
-├── install.ps1                      # Installs multi-gpt into %USERPROFILE%\.multi-gpt + PATH + ~/.local/bin
+multigptclaude/
+├── README.md                              # Overview, badges, quick start
+├── LICENSE                                # MIT License
+├── AGENTS.md                              # Concise AI agent entrypoint
+├── AGENT-INSTRUCTIONS.md                  # Full interactive onboarding & OAuth router guide for AI agents
+├── install.ps1                            # Installs multi-gpt into %USERPROFILE%\.multi-gpt
+├── assets/
+│   └── banner.svg                         # Repository header banner
 ├── src/windows/
-│   ├── multi-gpt.ps1                # Main CLI (add, list, open, codex, remove, doctor)
-│   ├── MultiGpt.cs                  # C# interop (AppUserModelID taskbar tagging, .ico badges, .lnk, PATH)
-│   ├── Import-Interop.ps1           # Add-Type loader for MultiGpt.cs
-│   └── codex-url-router.ps1         # Dynamic WinForms fallback router for codex:// links
+│   ├── multi-gpt.ps1                      # Multi-GPT CLI, profile launcher, badge renderer & shims
+│   ├── codex-url-router.ps1               # Dynamic dark WinForms router for codex:// links
+│   ├── claude-url-router.ps1              # Dynamic dark WinForms router for claude:// links
+│   ├── MultiGpt.cs                        # Win32 interop (AppUserModelID, ITaskbarList, badge .ico, PATH)
+│   └── Import-Interop.ps1                 # C# interop loader
 ├── scripts/
-│   └── register-codex-router.ps1    # Registers Multi-GPT Router (MultiGPT.URL) in HKCU
+│   ├── register-codex-router.ps1          # Registers / resets Multi-GPT Router (codex://)
+│   ├── register-claude-router.ps1         # Registers / resets Multi-Claude Router (claude://)
+│   └── configure-claude-privacy.ps1       # Max telemetry opt-out, drive junction & metadata for multi-claude
 └── docs/
-    ├── HOW-IT-WORKS.md              # Technical internals: isolation, telemetry opt-out, icons, protocol router
-    └── TROUBLESHOOTING.md           # Known pitfalls, root causes, and verified fixes
+    ├── HOW-IT-WORKS.md                    # Technical architecture (ChatGPT Desktop, Codex CLI, routers)
+    ├── MULTI-CLAUDE.md                    # Complete Multi-Claude privacy, isolation & OAuth router guide
+    └── TROUBLESHOOTING.md                 # Verified fixes & Windows MSIX caveats for both apps
 ```
+
+---
 
 ## Documentation
 
-- [AGENT-INSTRUCTIONS.md](AGENT-INSTRUCTIONS.md) — Step-by-step interactive setup and `--device-auth` login workflow for AI coding agents.
-- [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) — Deep dive into `CODEX_ELECTRON_USER_DATA_PATH`, `CODEX_HOME`, file-backed auth, telemetry opt-out, badge icons, taskbar separation, and the `codex://` fallback router.
-- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) — Every edge case encountered and fixed (UTF-8 BOM in `config.toml`, `CODEX_ELECTRON_USER_DATA_PATH`, unelevated sandbox banner, stale terminal `PATH`, isolated agent desktops, `--device-auth` workspace switching `HTTP 401`, MSIX toast click behavior).
+- [`AGENT-INSTRUCTIONS.md`](AGENT-INSTRUCTIONS.md) — Complete interactive workflow for AI coding agents (Multi-Claude & Multi-GPT onboarding + OAuth fallback router recovery)
+- [`docs/MULTI-CLAUDE.md`](docs/MULTI-CLAUDE.md) — Multi-Claude isolation, maximum telemetry opt-out, secondary drives, existing `.claude` junctions, and `claude://` router guide
+- [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md) — Deep dive into `CODEX_ELECTRON_USER_DATA_PATH`, UTF-8 no-BOM `config.toml`, taskbar grouping, and dynamic protocol routers
+- [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) — Known Windows MSIX caveats and verified fixes for both ChatGPT Desktop and Claude Desktop
+
+---
+
+## Credits & License
+
+- Multi-Claude desktop isolation builds upon [`thomasog/multi-claude`](https://github.com/thomasog/multi-claude).
+- Released under the [MIT License](LICENSE).

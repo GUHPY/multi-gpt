@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 240" width="1280" height="240" role="img" aria-label="Multi Desktop Clients for GPT and Claude">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#09090B"/>
+      <stop offset="50%" stop-color="#111116"/>
+      <stop offset="100%" stop-color="#0B0D14"/>
+    </linearGradient>
+    <radialGradient id="glowLeft" cx="18%" cy="50%" r="36%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowRight" cx="84%" cy="46%" r="34%">
+      <stop offset="0%" stop-color="#D97757" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#D97757" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accentLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#990F0F"/>
+      <stop offset="20%" stop-color="#990F84"/>
+      <stop offset="40%" stop-color="#140F99"/>
+      <stop offset="60%" stop-color="#CCAD00"/>
+      <stop offset="80%" stop-color="#609C00"/>
+      <stop offset="100%" stop-color="#5B3A8E"/>
+    </linearGradient>
+    <linearGradient id="cardBorder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.05"/>
+    </linearGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Base Container -->
+  <rect x="2" y="2" width="1276" height="236" rx="18" fill="url(#bg)" stroke="url(#cardBorder)" stroke-width="1.5"/>
+  <rect x="2" y="2" width="1276" height="236" rx="18" fill="url(#glowLeft)"/>
+  <rect x="2" y="2" width="1276" height="236" rx="18" fill="url(#glowRight)"/>
+
+  <!-- Subtle Dot Grid -->
+  <g fill="#FFFFFF" fill-opacity="0.045">
+    <circle cx="48" cy="36" r="1.3"/><circle cx="88" cy="36" r="1.3"/><circle cx="128" cy="36" r="1.3"/>
+    <circle cx="1152" cy="36" r="1.3"/><circle cx="1192" cy="36" r="1.3"/><circle cx="1232" cy="36" r="1.3"/>
+    <circle cx="48" cy="204" r="1.3"/><circle cx="88" cy="204" r="1.3"/><circle cx="128" cy="204" r="1.3"/>
+    <circle cx="1152" cy="204" r="1.3"/><circle cx="1192" cy="204" r="1.3"/><circle cx="1232" cy="204" r="1.3"/>
+  </g>
+
+  <!-- Top Spectrum Accent Bar -->
+  <rect x="44" y="2" width="1192" height="3" rx="1.5" fill="url(#accentLine)" opacity="0.9"/>
+
+  <!-- Left Visual Cluster: Multi-GPT Colored Desktop Tiles -->
+  <g filter="url(#softShadow)">
+    <!-- Tile 1: Crimson -->
+    <rect x="52" y="58" width="54" height="54" rx="13" fill="#990F0F" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+    <g transform="translate(79,85)" fill="none" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round">
+      <circle cx="0" cy="-7" r="6"/><circle cx="6.1" cy="-3.5" r="6"/><circle cx="6.1" cy="3.5" r="6"/>
+      <circle cx="0" cy="7" r="6"/><circle cx="-6.1" cy="3.5" r="6"/><circle cx="-6.1" cy="-3.5" r="6"/>
+    </g>
+    <!-- Tile 2: Magenta -->
+    <rect x="116" y="58" width="54" height="54" rx="13" fill="#990F84" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+    <g transform="translate(143,85)" fill="none" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round">
+      <circle cx="0" cy="-7" r="6"/><circle cx="6.1" cy="-3.5" r="6"/><circle cx="6.1" cy="3.5" r="6"/>
+      <circle cx="0" cy="7" r="6"/><circle cx="-6.1" cy="3.5" r="6"/><circle cx="-6.1" cy="-3.5" r="6"/>
+    </g>
+    <!-- Tile 3: Royal Blue -->
+    <rect x="52" y="122" width="54" height="54" rx="13" fill="#140F99" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+    <g transform="translate(79,149)" fill="none" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round">
+      <circle cx="0" cy="-7" r="6"/><circle cx="6.1" cy="-3.5" r="6"/><circle cx="6.1" cy="3.5" r="6"/>
+      <circle cx="0" cy="7" r="6"/><circle cx="-6.1" cy="3.5" r="6"/><circle cx="-6.1" cy="-3.5" r="6"/>
+    </g>
+    <!-- Tile 4: Gold -->
+    <rect x="116" y="122" width="54" height="54" rx="13" fill="#CCAD00" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1"/>
+    <g transform="translate(143,149)" fill="none" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round">
+      <circle cx="0" cy="-7" r="6"/><circle cx="6.1" cy="-3.5" r="6"/><circle cx="6.1" cy="3.5" r="6"/>
+      <circle cx="0" cy="7" r="6"/><circle cx="-6.1" cy="3.5" r="6"/><circle cx="-6.1" cy="-3.5" r="6"/>
+    </g>
+  </g>
+
+  <!-- Center Title & Subtitle -->
+  <g font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Inter, Helvetica, Arial, sans-serif">
+    <text x="218" y="88" fill="#FAFAFA" font-size="34" font-weight="700" letter-spacing="-0.6">
+      Multi Desktop Clients for GPT and Claude
+    </text>
+    <text x="218" y="124" fill="#A1A1AA" font-size="16.5" font-weight="400">
+      Run isolated ChatGPT &amp; Claude Desktop profiles side by side on Windows — zero telemetry, simultaneous CLIs &amp; OAuth routers.
+    </text>
+
+    <!-- Feature Pills -->
+    <g font-size="12.5" font-weight="600">
+      <rect x="218" y="148" width="154" height="30" rx="15" fill="#18181B" stroke="#3F3F46" stroke-width="1"/>
+      <circle cx="235" cy="163" r="4" fill="#22C55E"/>
+      <text x="247" y="167.5" fill="#E4E4E7">100% Isolated Data</text>
+
+      <rect x="384" y="148" width="142" height="30" rx="15" fill="#18181B" stroke="#3F3F46" stroke-width="1"/>
+      <circle cx="401" cy="163" r="4" fill="#3B82F6"/>
+      <text x="413" y="167.5" fill="#E4E4E7">Telemetry Opt-Out</text>
+
+      <rect x="538" y="148" width="166" height="30" rx="15" fill="#18181B" stroke="#3F3F46" stroke-width="1"/>
+      <circle cx="555" cy="163" r="4" fill="#A855F7"/>
+      <text x="567" y="167.5" fill="#E4E4E7">Simultaneous CLIs</text>
+
+      <rect x="716" y="148" width="168" height="30" rx="15" fill="#18181B" stroke="#3F3F46" stroke-width="1"/>
+      <circle cx="733" cy="163" r="4" fill="#F59E0B"/>
+      <text x="745" y="167.5" fill="#E4E4E7">OAuth Link Routers</text>
+
+      <rect x="896" y="148" width="136" height="30" rx="15" fill="#18181B" stroke="#3F3F46" stroke-width="1"/>
+      <circle cx="913" cy="163" r="4" fill="#EC4899"/>
+      <text x="925" y="167.5" fill="#E4E4E7">AI-Agent Ready</text>
+    </g>
+  </g>
+
+  <!-- Right Visual Cluster: Multi-Claude Colored Desktop Tiles -->
+  <g filter="url(#softShadow)">
+    <!-- Tile 1: Original Terracotta -->
+    <rect x="1110" y="58" width="54" height="54" rx="13" fill="#D97757" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="1"/>
+    <g transform="translate(1137,85)" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round">
+      <line x1="0" y1="-13" x2="0" y2="13"/><line x1="-13" y1="0" x2="13" y2="0"/>
+      <line x1="-9.2" y1="-9.2" x2="9.2" y2="9.2"/><line x1="9.2" y1="-9.2" x2="-9.2" y2="9.2"/>
+    </g>
+    <!-- Tile 2: Purple -->
+    <rect x="1174" y="58" width="54" height="54" rx="13" fill="#5B3A8E" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+    <g transform="translate(1201,85)" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round">
+      <line x1="0" y1="-13" x2="0" y2="13"/><line x1="-13" y1="0" x2="13" y2="0"/>
+      <line x1="-9.2" y1="-9.2" x2="9.2" y2="9.2"/><line x1="9.2" y1="-9.2" x2="-9.2" y2="9.2"/>
+    </g>
+    <!-- Tile 3: Lime Green -->
+    <rect x="1110" y="122" width="54" height="54" rx="13" fill="#609C00" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+    <g transform="translate(1137,149)" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round">
+      <line x1="0" y1="-13" x2="0" y2="13"/><line x1="-13" y1="0" x2="13" y2="0"/>
+      <line x1="-9.2" y1="-9.2" x2="9.2" y2="9.2"/><line x1="9.2" y1="-9.2" x2="-9.2" y2="9.2"/>
+    </g>
+    <!-- Tile 4: Teal -->
+    <rect x="1174" y="122" width="54" height="54" rx="13" fill="#146C6C" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+    <g transform="translate(1201,149)" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round">
+      <line x1="0" y1="-13" x2="0" y2="13"/><line x1="-13" y1="0" x2="13" y2="0"/>
+      <line x1="-9.2" y1="-9.2" x2="9.2" y2="9.2"/><line x1="9.2" y1="-9.2" x2="-9.2" y2="9.2"/>
+    </g>
+  </g>
+</svg>

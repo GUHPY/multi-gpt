@@ -35,5 +35,7 @@ Write-Host '  multi-gpt installed.' -ForegroundColor Green
 Write-Host "  App: $AppDir"
 Write-Host "  Bin: $BinDir"
 Write-Host '  Next: multi-gpt add <name> --color <hex>'
-Write-Host '  Optional: powershell -ExecutionPolicy Bypass -File .\scripts\register-codex-router.ps1'
+Write-Host '  Optional OAuth routers:'
+Write-Host '    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-codex-router.ps1'
+Write-Host '    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-claude-router.ps1'
 Write-Host ''
