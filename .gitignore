@@ -1,0 +1,13 @@
+# Never commit profile data, tokens, cookies, or logs
+data/
+profiles/
+*.log
+*.ico
+*.png
+auth.json
+.credentials.json
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env
+.env.*
