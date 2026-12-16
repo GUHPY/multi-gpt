@@ -90,14 +90,15 @@ codex-personal login --device-auth
 codex-work
 codex-personal
 
-# Optional: repair OpenAI.Codex bundled plugins (in-app browser & app tools) if WindowsApps EFS copy failed
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\repair-codex-bundled-plugins.ps1
+# Globally repair and verify OpenAI.Codex bundled plugins (in-app browser & app tools) across (default) + all profiles
+multi-gpt repair-plugins
+multi-gpt verify-plugins
 
 # Optional: register (or reset) the codex:// OAuth fallback router
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-codex-router.ps1
 ```
 
-Other `multi-gpt` commands: `multi-gpt list`, `multi-gpt open <id>`, `multi-gpt codex <id> [args]`, `multi-gpt doctor`, `multi-gpt rename <id> --display-name "<name>"`, `multi-gpt remove <id> [--purge]`.
+Other `multi-gpt` commands: `multi-gpt list`, `multi-gpt open <id>`, `multi-gpt codex <id> [args]`, `multi-gpt repair-plugins [id]`, `multi-gpt verify-plugins [id]`, `multi-gpt doctor`, `multi-gpt remove <id>`.
 
 ### 3. Multi-Claude (Claude Desktop + Claude Code + Privacy Kit)
 

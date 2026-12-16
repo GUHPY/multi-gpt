@@ -9,7 +9,7 @@
 #     Start menu shortcut, and simultaneous terminal launcher `codex-<name>` / `multi-gpt codex <name>`
 
 $ErrorActionPreference = 'Stop'
-$Version = '1.2.1'
+$Version = '1.3.0'
 $Root    = Join-Path $env:USERPROFILE '.multi-gpt'
 $LocalAppData = [Environment]::GetFolderPath('LocalApplicationData')
 $ReservedByWindows = @('CON', 'PRN', 'AUX', 'NUL') + (1..9 | ForEach-Object { "COM$_"; "LPT$_" })
@@ -31,8 +31,10 @@ multi-gpt $Version - isolated ChatGPT Desktop + Codex CLI accounts side by side
   multi-gpt list                              installed profiles, running state, auth state and paths
   multi-gpt open <id>                         open profile (what its Start menu shortcut runs)
   multi-gpt codex <id> [codex arguments]      run Codex CLI in this terminal on the profile's isolated CODEX_HOME
+  multi-gpt repair-plugins [id]               repair & verify OpenAI.Codex bundled plugins (browser/app-tools) globally or for <id>
+  multi-gpt verify-plugins [id]               verify bundled plugins (browser-service.mjs, codex-app-tools, AGENTS.md) without changes
   multi-gpt remove <id>                       remove shortcut & terminal shims (keeps sign-in data)
-  multi-gpt doctor                            check this PC, profiles and open windows
+  multi-gpt doctor                            check this PC, profiles, bundled plugins and open windows
 "@
 
 # --- arguments ---------------------------------------------------------------------------------------
@@ -320,8 +322,20 @@ function Invoke-Add {
     $icon.Save((Join-Path $dir 'icon.png'), [Drawing.Imaging.ImageFormat]::Png)
     $icon.Dispose()
 
-    # Create isolated web + .codex folders and privacy/file-auth/unelevated config.toml
+    # Create isolated web + .codex folders and privacy/file-auth/unelevated config.toml + AGENTS.md rule
     Initialize-CodexProfile $Name
+
+    # Automatically materialize & verify openai-bundled plugins if missing (prevents WindowsApps EFS errno 6000)
+    $repairScript = Join-Path $PSScriptRoot 'repair-codex-bundled-plugins.ps1'
+    $browserCache = Join-Path $codexDir 'plugins\cache\openai-bundled\browser'
+    $hasBrowserSvc = (Test-Path -LiteralPath $browserCache -PathType Container) -and ($null -ne (Get-ChildItem -LiteralPath $browserCache -Recurse -Filter 'browser-service.mjs' -ErrorAction SilentlyContinue | Select-Object -First 1))
+    if ((-not $hasBrowserSvc) -and (Test-Path -LiteralPath $repairScript -PathType Leaf)) {
+        try {
+            & $repairScript -Profile $Name
+        } catch {
+            Say "  Warning: bundled plugin auto-repair did not complete ($($_.Exception.Message)). Run: multi-gpt repair-plugins $Name" Yellow
+        }
+    }
 
     # Remove old Start menu shortcut if displayName changed
     if ($oldShortcut -and ($oldShortcut -ine $shortcut) -and (Test-Path -LiteralPath $oldShortcut)) {
@@ -476,6 +490,34 @@ function Invoke-Open {
     }
 }
 
+function Invoke-RepairPlugins([bool]$VerifyOnly = $false) {
+    $repairScript = Join-Path $PSScriptRoot 'repair-codex-bundled-plugins.ps1'
+    if (-not (Test-Path -LiteralPath $repairScript -PathType Leaf)) {
+        Fail "repair-codex-bundled-plugins.ps1 not found in $PSScriptRoot. Re-run install.ps1."
+    }
+    $params = @{}
+    if ($Name) { $params['Profile'] = $Name }
+    if ($VerifyOnly) { $params['VerifyOnly'] = $true }
+    & $repairScript @params
+    exit $LASTEXITCODE
+}
+
+function Test-BundledPluginsQuick([string]$CodexDir) {
+    if (-not (Test-Path -LiteralPath $CodexDir -PathType Container)) { return 'missing-dir' }
+    $bCache = Join-Path $CodexDir 'plugins\cache\openai-bundled\browser'
+    $aCache = Join-Path $CodexDir 'plugins\cache\openai-bundled\codex-app-tools'
+    $hasBrowser = (Test-Path -LiteralPath $bCache -PathType Container) -and ($null -ne (Get-ChildItem -LiteralPath $bCache -Recurse -Filter 'browser-service.mjs' -ErrorAction SilentlyContinue | Select-Object -First 1))
+    $hasAppTools = Test-Path -LiteralPath $aCache -PathType Container
+    $agentsPath = Join-Path $CodexDir 'AGENTS.md'
+    $hasRule = (Test-Path -LiteralPath $agentsPath -PathType Leaf) -and (([IO.File]::ReadAllText($agentsPath, [Text.Encoding]::UTF8)) -match 'mcp__Claude_Browser__\*')
+    if ($hasBrowser -and $hasAppTools -and $hasRule) { return 'ok' }
+    $missing = @()
+    if (-not $hasBrowser)  { $missing += 'browser' }
+    if (-not $hasAppTools) { $missing += 'codex-app-tools' }
+    if (-not $hasRule)     { $missing += 'AGENTS.md' }
+    return ('MISSING:' + ($missing -join ','))
+}
+
 function Invoke-Doctor {
     $install = Get-GptInstall
     Say "multi-gpt $Version"
@@ -486,6 +528,14 @@ function Invoke-Doctor {
     Say ('Package context: ' + $(if ([MultiGpt.Package]::IsPackaged()) { 'yes' } else { 'no' }))
     Say ''
     Invoke-List
+    Say ''
+    Say 'Bundled plugins (in-app browser & app tools):'
+    $defStatus = Test-BundledPluginsQuick (Join-Path $env:USERPROFILE '.codex')
+    Say ('  {0,-14} {1}' -f '(default)', $defStatus) $(if ($defStatus -eq 'ok') { 'Green' } else { 'Yellow' })
+    foreach ($p in Get-ProfileName) {
+        $st = Test-BundledPluginsQuick (Get-CodexDir $p)
+        Say ('  {0,-14} {1}' -f $p, $st) $(if ($st -eq 'ok') { 'Green' } else { 'Yellow' })
+    }
     $windows = foreach ($p in Get-GptMainProcess) {
         foreach ($hwnd in [MultiGpt.Window]::Of([uint32[]]@($p.ProcessId))) {
             $id = try { [MultiGpt.Window]::GetId($hwnd) } catch { "error: $($_.Exception.Message)" }
@@ -496,14 +546,16 @@ function Invoke-Doctor {
 }
 
 switch ($Command) {
-    'add'     { Invoke-Add }
-    'list'    { Invoke-List }
-    'open'    { Invoke-Open }
-    'codex'   { Invoke-Codex }
-    'remove'  { Invoke-Remove }
-    'doctor'  { Invoke-Doctor }
-    'version' { Say "multi-gpt $Version" }
-    'help'    { Say $Usage }
-    $null     { Say $Usage }
-    default   { Fail "Unknown command '$Command'.`n`n$Usage" 64 }
+    'add'            { Invoke-Add }
+    'list'           { Invoke-List }
+    'open'           { Invoke-Open }
+    'codex'          { Invoke-Codex }
+    'repair-plugins' { Invoke-RepairPlugins $false }
+    'verify-plugins' { Invoke-RepairPlugins $true }
+    'remove'         { Invoke-Remove }
+    'doctor'         { Invoke-Doctor }
+    'version'        { Say "multi-gpt $Version" }
+    'help'           { Say $Usage }
+    $null            { Say $Usage }
+    default          { Fail "Unknown command '$Command'.`n`n$Usage" 64 }
 }

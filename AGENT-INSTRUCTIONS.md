@@ -46,6 +46,10 @@ Every ChatGPT/Codex profile created by the agent **MUST** enforce all of the fol
 5. **Dedicated Start Menu shortcut (`.lnk`) & terminal shims:**
    - Every instance **MUST** have a dedicated Start Menu shortcut in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\<Display Name>.lnk` with its colored `icon.ico` and `AppUserModelID = MultiGPT.<id>` (`multi-gpt add` creates and tags this automatically — always verify it exists).
    - Terminal shims (`codex-<id>.cmd`) are written to both `%USERPROFILE%\.multi-gpt\bin` and `%USERPROFILE%\.local\bin` (when present) so already-open Windows Terminal sessions pick up new commands immediately.
+6. **Global bundled-plugin protection & in-app browser verification (CRITICAL on Windows):**
+   - Files inside `C:\Program Files\WindowsApps\OpenAI.Codex_*` carry the Windows Store EFS `Encrypted` attribute. On Windows Home / EFS-disabled drives, `OpenAI.Codex`'s built-in plugin copy (`CopyFileEx`) fails with `errno 6000` (`ERROR_ENCRYPTION_FAILED`), leaving `<CODEX_HOME>\plugins\cache\openai-bundled\` empty and breaking both `browser@openai-bundled` (in-app browser) and `codex-app-tools@openai-bundled` across **both** the default profile and isolated profiles.
+   - `multi-gpt add` (v1.3.0+) automatically materializes `openai-bundled` via plain-byte copy + `codex app-server` (`repair-codex-bundled-plugins.ps1`) and writes `<CODEX_HOME>\AGENTS.md` instructing Codex Desktop to use `node_repl` (`browser@openai-bundled`) instead of synced Claude Desktop/Cowork `mcp__Claude_Browser__*` skills.
+   - The agent **MUST actively verify** that the error did not happen using `multi-gpt verify-plugins <id>` during each instance setup and globally (`multi-gpt repair-plugins` + `multi-gpt verify-plugins`) in Step 4.
 
 ### 1.2 Multi-Claude (Claude Desktop + Claude Code)
 Every Claude profile created by the agent **MUST** enforce all of the following:
@@ -173,7 +177,9 @@ Derive a clean, unique CLI `<id>` (`^[A-Za-z0-9_-]{1,32}$`) from the display nam
     ```
     *(If the relocated folder already had a `config.toml`, verify non-destructively that it is UTF-8 without BOM and includes `cli_auth_credentials_store = "file"`, `mcp_oauth_credentials_store = "file"`, `[windows] sandbox = "unelevated"`, and telemetry opt-out settings.)*
   - *(Use `--data-root "<path>"` if the user supplied a custom directory path.)*
-  - **Verify Start Menu shortcut & files:** confirm `%APPDATA%\Microsoft\Windows\Start Menu\Programs\<Display Name>.lnk` exists (with colored `icon.ico` and `AppUserModelID = MultiGPT.<id>`), plus `profile.json`, `config.toml` (`hasBOM = False`), and `codex-<id>.cmd`.
+  - **Verify Start Menu shortcut, files & bundled plugins (MANDATORY per-instance check):**
+    - Confirm `%APPDATA%\Microsoft\Windows\Start Menu\Programs\<Display Name>.lnk` exists (with colored `icon.ico` and `AppUserModelID = MultiGPT.<id>`), plus `profile.json`, `config.toml` (`hasBOM = False`), `AGENTS.md`, and `codex-<id>.cmd`.
+    - Run `multi-gpt verify-plugins <id>` to actively confirm `browser@openai-bundled`, `codex-app-tools@openai-bundled`, `browser-service.mjs`, and `AGENTS.md` all `[PASS]` (proving the WindowsApps EFS `errno 6000` error did not occur). If it exits non-zero, immediately run `multi-gpt repair-plugins <id>` and confirm exit code `0` before moving on.
 
 - **If Multi-Claude:**
   ```powershell
@@ -264,13 +270,18 @@ Check the result:
 
 ### Step 4 — Final Audit & Summary
 
-1. **Repair Codex bundled plugins (if Multi-GPT was configured):**
-   - Run the bundled plugin repair script so `browser@openai-bundled` and `codex-app-tools@openai-bundled` are installed cleanly even on Windows Home / EFS-disabled drives (bypasses WindowsApps `errno 6000` EFS copy failures) and `<CODEX_HOME>\AGENTS.md` instructs Codex Desktop to use its native `node_repl` browser service rather than synced Claude `mcp__Claude_Browser__*` skills:
+1. **Global bundled-plugin repair & active verification gate (MANDATORY when Multi-GPT was configured):**
+   - Run the global repair across `(default)` AND every isolated profile (so even the user's primary ChatGPT Desktop is protected from WindowsApps EFS `errno 6000` and synced Claude `mcp__Claude_Browser__*` skills):
      ```powershell
-     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\repair-codex-bundled-plugins.ps1
+     multi-gpt repair-plugins
      ```
+   - Then run the strict read-only verification gate and **require exit code `0` (`[PASS]` on every profile)**:
+     ```powershell
+     multi-gpt verify-plugins
+     ```
+   - If any profile prints `[FAIL]`, diagnose and re-run `multi-gpt repair-plugins` until every profile passes — never finish onboarding with broken bundled plugins.
 2. **Audit configured profiles:**
-   - **Multi-GPT:** Run `multi-gpt doctor` and `multi-gpt list`. Verify for every profile: Start Menu `.lnk` exists in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\` with exact `<Display Name>` + `AppUserModelID = MultiGPT.<id>`, `icon.ico`, `config.toml` (`hasBOM = False`, `cli_auth_credentials_store = "file"`, `[windows] sandbox = "unelevated"`, analytics/feedback/otel disabled), `plugins\cache\openai-bundled\browser\*\scripts\browser-service.mjs`, `AGENTS.md`, and `codex-<id> login status`.
+   - **Multi-GPT:** Run `multi-gpt doctor` and `multi-gpt list`. Confirm `Bundled plugins` shows `ok` for `(default)` and every profile, Start Menu `.lnk` exists in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\` with exact `<Display Name>` + `AppUserModelID = MultiGPT.<id>`, `icon.ico`, `config.toml` (`hasBOM = False`, `cli_auth_credentials_store = "file"`, `[windows] sandbox = "unelevated"`, analytics/feedback/otel disabled), `AGENTS.md`, and `codex-<id> login status`.
    - **Multi-Claude:** Run `multi-claude doctor` and `multi-claude list`. Verify for every profile: Start Menu `.lnk` exists in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\` with exact `<Display Name>` + colored `icon.ico` + `AppUserModelID = MultiClaude.<id>`, `<dataDir>\.claude\settings.json` has all 8 telemetry opt-out env vars (`hasBOM = False`), and `profile.json` exists for `Multi-Claude Router`.
 3. **Do NOT launch Desktop GUI windows from the agent shell.**
 4. **Deliver a concise final summary table** showing:

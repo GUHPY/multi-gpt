@@ -1,4 +1,4 @@
-﻿# repair-codex-bundled-plugins.ps1 - Fixes OpenAI.Codex bundled plugin installation on Windows.
+﻿# repair-codex-bundled-plugins.ps1 - Globally repairs and/or verifies OpenAI.Codex bundled plugins on Windows.
 #
 # Why this is needed:
 #   Files inside C:\Program Files\WindowsApps\OpenAI.Codex_* carry the Windows Store EFS Encrypted
@@ -10,12 +10,15 @@
 #
 # Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\repair-codex-bundled-plugins.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\repair-codex-bundled-plugins.ps1 -VerifyOnly
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\repair-codex-bundled-plugins.ps1 -Profile work
+#   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\repair-codex-bundled-plugins.ps1 -Profile work -VerifyOnly
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\repair-codex-bundled-plugins.ps1 -CodexHome "D:\multi-gpt\data\ChatGPT-work\.codex"
 
 param(
     [string]$Profile,
     [string]$CodexHome,
+    [switch]$VerifyOnly,
     [switch]$SkipAgentsRule
 )
 
@@ -28,7 +31,7 @@ if (-not $pkg) { throw 'ChatGPT Desktop (OpenAI.Codex) was not found.' }
 $resources  = Join-Path $pkg.InstallLocation 'app\resources'
 $codexExe   = Join-Path $resources 'codex.exe'
 $srcBundled = Join-Path $resources 'plugins\openai-bundled'
-if (-not (Test-Path -LiteralPath $codexExe -PathType Leaf))   { throw "codex.exe not found: $codexExe" }
+if (-not (Test-Path -LiteralPath $codexExe -PathType Leaf))        { throw "codex.exe not found: $codexExe" }
 if (-not (Test-Path -LiteralPath $srcBundled -PathType Container)) { throw "Bundled plugins folder not found: $srcBundled" }
 
 $PluginsToInstall = @('browser', 'codex-app-tools', 'unified-computer-use', 'computer-use', 'chrome', 'deep-research', 'visualize')
@@ -74,26 +77,36 @@ function Send-RpcWait([System.IO.StreamWriter]$stdin, [System.IO.StreamReader]$s
     throw "Timed out waiting for RPC response to $method (id=$id)"
 }
 
-function Repair-OneHome([string]$Label, [string]$TargetCodexHome) {
+function Test-AgentsRule([string]$TargetCodexHome) {
+    $agentsPath = Join-Path $TargetCodexHome 'AGENTS.md'
+    if (-not (Test-Path -LiteralPath $agentsPath -PathType Leaf)) { return $false }
+    $cur = [IO.File]::ReadAllText($agentsPath, [Text.Encoding]::UTF8)
+    return ($cur -match 'mcp__Claude_Browser__\*')
+}
+
+function Process-OneHome([string]$Label, [string]$TargetCodexHome) {
     if (-not (Test-Path -LiteralPath $TargetCodexHome -PathType Container)) {
-        Write-Host "  [skip] $Label ($TargetCodexHome not found)" -ForegroundColor Yellow
-        return
+        Write-Host "  [SKIP] $Label ($TargetCodexHome not found)" -ForegroundColor Yellow
+        return $true
     }
 
     $dstBundled = Join-Path $TargetCodexHome '.tmp\bundled-marketplaces\openai-bundled'
     $mktJson    = Join-Path $dstBundled '.agents\plugins\marketplace.json'
-    if (Test-Path -LiteralPath $dstBundled) { Remove-Item -LiteralPath $dstBundled -Recurse -Force }
-    Copy-TreePlain $srcBundled $dstBundled
 
-    if (-not $SkipAgentsRule) {
-        $agentsPath = Join-Path $TargetCodexHome 'AGENTS.md'
-        if (Test-Path -LiteralPath $agentsPath -PathType Leaf) {
-            $cur = [IO.File]::ReadAllText($agentsPath, [Text.Encoding]::UTF8)
-            if ($cur -notmatch 'mcp__Claude_Browser__\*') {
-                [IO.File]::WriteAllText($agentsPath, ($cur.TrimEnd() + "`n`n" + $AgentsRule + "`n"), $Utf8NoBom)
+    if (-not $VerifyOnly) {
+        if (Test-Path -LiteralPath $dstBundled) { Remove-Item -LiteralPath $dstBundled -Recurse -Force }
+        Copy-TreePlain $srcBundled $dstBundled
+
+        if (-not $SkipAgentsRule) {
+            $agentsPath = Join-Path $TargetCodexHome 'AGENTS.md'
+            if (Test-Path -LiteralPath $agentsPath -PathType Leaf) {
+                $cur = [IO.File]::ReadAllText($agentsPath, [Text.Encoding]::UTF8)
+                if ($cur -notmatch 'mcp__Claude_Browser__\*') {
+                    [IO.File]::WriteAllText($agentsPath, ($cur.TrimEnd() + "`n`n" + $AgentsRule + "`n"), $Utf8NoBom)
+                }
+            } else {
+                [IO.File]::WriteAllText($agentsPath, ($AgentsRule + "`n"), $Utf8NoBom)
             }
-        } else {
-            [IO.File]::WriteAllText($agentsPath, ($AgentsRule + "`n"), $Utf8NoBom)
         }
     }
 
@@ -118,25 +131,39 @@ function Repair-OneHome([string]$Label, [string]$TargetCodexHome) {
         $proc.StandardInput.Flush()
 
         $nextId = 2
-        $null = Send-RpcWait $proc.StandardInput $proc.StandardOutput ($nextId++) 'marketplace/add' @{ source = $dstBundled }
-
-        $installedCount = 0
-        foreach ($pName in $PluginsToInstall) {
-            $res = Send-RpcWait $proc.StandardInput $proc.StandardOutput ($nextId++) 'plugin/install' @{
-                marketplacePath = $mktJson
-                pluginName      = $pName
+        if (-not $VerifyOnly) {
+            $null = Send-RpcWait $proc.StandardInput $proc.StandardOutput ($nextId++) 'marketplace/add' @{ source = $dstBundled }
+            foreach ($pName in $PluginsToInstall) {
+                $null = Send-RpcWait $proc.StandardInput $proc.StandardOutput ($nextId++) 'plugin/install' @{
+                    marketplacePath = $mktJson
+                    pluginName      = $pName
+                }
             }
-            if ($null -eq $res.error) { $installedCount++ }
         }
 
-        $browserCache = Join-Path $TargetCodexHome 'plugins\cache\openai-bundled\browser'
+        # Active verification via codex app-server plugin/installed + on-disk cache + AGENTS.md rule
+        $instRes = Send-RpcWait $proc.StandardInput $proc.StandardOutput ($nextId++) 'plugin/installed' @{}
+        $bundledMkt = @($instRes.result.marketplaces) | Where-Object { $_.name -eq 'openai-bundled' } | Select-Object -First 1
+        $installedPlugins = if ($bundledMkt) { @($bundledMkt.plugins) } else { @() }
+        $hasBrowserPlugin  = ($null -ne ($installedPlugins | Where-Object { $_.name -eq 'browser' -and $_.enabled }))
+        $hasAppToolsPlugin = ($null -ne ($installedPlugins | Where-Object { $_.name -eq 'codex-app-tools' -and $_.enabled }))
+
+        $browserCache  = Join-Path $TargetCodexHome 'plugins\cache\openai-bundled\browser'
+        $appToolsCache = Join-Path $TargetCodexHome 'plugins\cache\openai-bundled\codex-app-tools'
         $hasBrowserSvc = $false
         if (Test-Path -LiteralPath $browserCache -PathType Container) {
             $hit = Get-ChildItem -LiteralPath $browserCache -Recurse -Filter 'browser-service.mjs' -ErrorAction SilentlyContinue | Select-Object -First 1
             $hasBrowserSvc = ($null -ne $hit)
         }
+        $hasAppToolsDir = (Test-Path -LiteralPath $appToolsCache -PathType Container)
+        $hasAgentsRule  = if ($SkipAgentsRule) { $true } else { Test-AgentsRule $TargetCodexHome }
 
-        Write-Host ("  [ok] {0}: {1}/{2} bundled plugins installed | browser-service.mjs={3}" -f $Label, $installedCount, $PluginsToInstall.Count, $hasBrowserSvc) -ForegroundColor Green
+        $ok = ($hasBrowserPlugin -and $hasAppToolsPlugin -and $hasBrowserSvc -and $hasAppToolsDir -and $hasAgentsRule)
+        $status = if ($ok) { 'PASS' } else { 'FAIL' }
+        $color  = if ($ok) { 'Green' } else { 'Red' }
+        Write-Host ("  [{0}] {1,-12} plugins={2} | browser={3} | app-tools={4} | browser-service.mjs={5} | AGENTS.md={6}" -f `
+            $status, $Label, $installedPlugins.Count, $hasBrowserPlugin, $hasAppToolsPlugin, $hasBrowserSvc, $hasAgentsRule) -ForegroundColor $color
+        return $ok
     } finally {
         if (-not $proc.HasExited) { try { $proc.Kill() } catch {} }
         $proc.Dispose()
@@ -175,9 +202,24 @@ if ($CodexHome) {
 }
 
 Write-Host ''
-Write-Host "Repairing OpenAI.Codex ($($pkg.Version)) bundled plugins..." -ForegroundColor Cyan
+$actionWord = if ($VerifyOnly) { 'Verifying' } else { 'Repairing & verifying' }
+Write-Host "$actionWord OpenAI.Codex ($($pkg.Version)) bundled plugins..." -ForegroundColor Cyan
+
+$allPassed = $true
 foreach ($t in $targets) {
-    Repair-OneHome $t.Label $t.Home
+    $ok = Process-OneHome $t.Label $t.Home
+    if (-not $ok) { $allPassed = $false }
 }
+
 Write-Host ''
-Write-Host 'Done. Restart any open ChatGPT Desktop window to pick up the repaired bundled plugins.' -ForegroundColor Cyan
+if ($allPassed) {
+    if ($VerifyOnly) {
+        Write-Host 'All profiles passed bundled-plugin & browser verification.' -ForegroundColor Green
+    } else {
+        Write-Host 'All profiles repaired and verified. Restart any open ChatGPT Desktop window to pick up changes.' -ForegroundColor Green
+    }
+    exit 0
+} else {
+    Write-Host 'One or more profiles failed verification. Re-run without -VerifyOnly to repair.' -ForegroundColor Red
+    exit 1
+}

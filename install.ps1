@@ -6,12 +6,17 @@ $Root     = Join-Path $env:USERPROFILE '.multi-gpt'
 $AppDir   = Join-Path $Root 'app'
 $BinDir   = Join-Path $Root 'bin'
 $LocalBin = Join-Path $env:USERPROFILE '.local\bin'
-$SrcDir   = Join-Path $PSScriptRoot 'src\windows'
+$SrcDir     = Join-Path $PSScriptRoot 'src\windows'
+$ScriptsDir = Join-Path $PSScriptRoot 'scripts'
 
 New-Item -ItemType Directory -Force -Path $AppDir, $BinDir | Out-Null
 
 foreach ($f in @('MultiGpt.cs', 'Import-Interop.ps1', 'multi-gpt.ps1', 'codex-url-router.ps1')) {
     Copy-Item -LiteralPath (Join-Path $SrcDir $f) -Destination (Join-Path $AppDir $f) -Force
+}
+$repairSrc = Join-Path $ScriptsDir 'repair-codex-bundled-plugins.ps1'
+if (Test-Path -LiteralPath $repairSrc -PathType Leaf) {
+    Copy-Item -LiteralPath $repairSrc -Destination (Join-Path $AppDir 'repair-codex-bundled-plugins.ps1') -Force
 }
 
 $scriptPath = Join-Path $AppDir 'multi-gpt.ps1'
