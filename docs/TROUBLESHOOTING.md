@@ -43,6 +43,13 @@ Every edge case encountered while building and running isolated ChatGPT Desktop 
 - **Cause:** `ChatGPT.exe` passes a fixed GUID to Electron's `new Tray(icon, guid)` on Windows, so Windows deduplicates all instances into one tray slot.
 - **Behavior:** Use the separate colored taskbar buttons (`MultiGPT.<id>`) to distinguish and switch between running profiles.
 
+### Clicking the in-app Update icon closes the primary instance or does not update isolated profiles
+- **Cause:** Both ChatGPT Desktop (`OpenAI.Codex`) and Claude Desktop (`Claude`) are Windows **MSIX / Microsoft Store** packages shared by the default app and every isolated profile. Triggering an in-app update runs the Windows MSIX updater against the shared package (`OpenAI.Codex_*` / `Claude_*`), which closes the primary instance, cannot swap the package folder cleanly while other isolated instances are still running, and only auto-relaunches the default instance afterward.
+- **Fix:**
+  1. Close all isolated instances before updating, then update from the primary app or Microsoft Store.
+  2. Reopen your isolated Start Menu shortcuts afterward — because both `multi-gpt` (`chatgpt-desktop.exe`) and `multi-claude` resolve the installed MSIX package dynamically, every isolated profile automatically runs on the new version with no reinstall needed.
+  3. If the MSIX update resets `codex://` or `claude://`, re-run `scripts/register-codex-router.ps1` or `scripts/register-claude-router.ps1`.
+
 ### `codex://` or `claude://` links stop opening the Fallback Router after an app update
 - **Cause:** Windows MSIX auto-updates (for either ChatGPT Desktop or Claude Desktop) can reset Windows' `UserChoice` for `codex://` or `claude://` back to the primary app, or a browser may have saved *"Always open"* directly to the default package.
 - **Fix:**
