@@ -43,6 +43,17 @@ Every edge case encountered while building and running isolated ChatGPT Desktop 
 - **Cause:** `ChatGPT.exe` passes a fixed GUID to Electron's `new Tray(icon, guid)` on Windows, so Windows deduplicates all instances into one tray slot.
 - **Behavior:** Use the separate colored taskbar buttons (`MultiGPT.<id>`) to distinguish and switch between running profiles.
 
+### In-app browser tools missing / `failed to load plugin: plugin is not installed` (`openai-bundled`)
+- **Cause (two independent issues on Windows):**
+  1. **Windows MSIX EFS copy failure (`errno 6000` / `ERROR_ENCRYPTION_FAILED`):** Files under `C:\Program Files\WindowsApps\OpenAI.Codex_*` carry the Windows Store EFS Encrypted attribute. When ChatGPT Desktop copies `app\resources\plugins\openai-bundled` via `CopyFileEx`, Windows Home / EFS-disabled volumes fail with `errno 6000`, leaving `<CODEX_HOME>\plugins\cache\openai-bundled\` empty (`browser@openai-bundled` and `codex-app-tools@openai-bundled` never install, so `node_repl` disables its browser backend). This affects both the default `~/.codex` profile and isolated `multi-gpt` profiles.
+  2. **Synced Claude Desktop / Cowork skills:** If external-agent skill sync copied Claude's `built-in-browser` / `chrome-browser` skills into `~/.agents/skills/synced/`, Codex agents may look for Claude's `mcp__Claude_Browser__*` tools instead of Codex's native `node_repl` (`js`) tool + `browser@openai-bundled` plugin.
+- **Fix:**
+  Run the bundled plugin repair script (plain-byte copy bypassing EFS + `codex app-server` plugin install + `<CODEX_HOME>\AGENTS.md` rule):
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\repair-codex-bundled-plugins.ps1
+  ```
+  Then restart any open ChatGPT Desktop window so `node_repl` picks up the installed `browser@openai-bundled` plugin. Re-run this script if a future ChatGPT Desktop MSIX update fails to extract its bundled plugins again.
+
 ### Clicking the in-app Update icon closes the primary instance or does not update isolated profiles
 - **Cause:** Both ChatGPT Desktop (`OpenAI.Codex`) and Claude Desktop (`Claude`) are Windows **MSIX / Microsoft Store** packages shared by the default app and every isolated profile. Triggering an in-app update runs the Windows MSIX updater against the shared package (`OpenAI.Codex_*` / `Claude_*`), which closes the primary instance, cannot swap the package folder cleanly while other isolated instances are still running, and only auto-relaunches the default instance afterward.
 - **Fix:**

@@ -1,4 +1,4 @@
-# multi-gpt for Windows - run isolated ChatGPT Desktop + Codex CLI accounts side by side.
+﻿# multi-gpt for Windows - run isolated ChatGPT Desktop + Codex CLI accounts side by side.
 #
 # Each profile gets:
 #   - its own Chromium --user-data-dir + CODEX_ELECTRON_USER_DATA_PATH (outside AppData to avoid MSIX virtualization)
@@ -9,7 +9,7 @@
 #     Start menu shortcut, and simultaneous terminal launcher `codex-<name>` / `multi-gpt codex <name>`
 
 $ErrorActionPreference = 'Stop'
-$Version = '1.2.0'
+$Version = '1.2.1'
 $Root    = Join-Path $env:USERPROFILE '.multi-gpt'
 $LocalAppData = [Environment]::GetFolderPath('LocalApplicationData')
 $ReservedByWindows = @('CON', 'PRN', 'AUX', 'NUL') + (1..9 | ForEach-Object { "COM$_"; "LPT$_" })
@@ -233,6 +233,19 @@ metrics_exporter = "none"
 '@
         # Must be UTF-8 WITHOUT BOM: Electron's JS TOML parser rejects UTF-8 BOM (EF BB BF)
         [IO.File]::WriteAllText($cfg, ($toml + "`n"), $Utf8NoBom)
+    }
+
+    # Prevent synced Claude Desktop Cowork browser skills from misleading Codex into looking for mcp__Claude_Browser__*
+    $agentsMd = Join-Path $codexDir 'AGENTS.md'
+    if (-not (Test-Path -LiteralPath $agentsMd)) {
+        $agentsRule = @'
+# Local Codex Desktop Rules
+
+## Built-in Browser Control (Codex Desktop)
+- In ChatGPT/Codex Desktop, control the integrated in-app browser and Chrome through Codex's native `node_repl` (`js`) tool using the `browser@openai-bundled` / `chrome@openai-bundled` plugins (and `browser` service in `node_repl`).
+- Ignore any synced Claude Desktop / Cowork skills (such as `built-in-browser` or `chrome-browser` under `~/.agents/skills/synced/`) that instruct you to look for `mcp__Claude_Browser__*` or `mcp__claude-in-chrome__*` tools — those tool names belong exclusively to Claude Desktop, not Codex Desktop.
+'@
+        [IO.File]::WriteAllText($agentsMd, ($agentsRule + "`n"), $Utf8NoBom)
     }
 }
 

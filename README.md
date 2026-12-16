@@ -90,6 +90,9 @@ codex-personal login --device-auth
 codex-work
 codex-personal
 
+# Optional: repair OpenAI.Codex bundled plugins (in-app browser & app tools) if WindowsApps EFS copy failed
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\repair-codex-bundled-plugins.ps1
+
 # Optional: register (or reset) the codex:// OAuth fallback router
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\register-codex-router.ps1
 ```
@@ -156,6 +159,7 @@ multigptclaude/
 │   └── Import-Interop.ps1                 # C# interop loader
 ├── scripts/
 │   ├── discover-accounts.ps1              # Read-only scanner for authenticated GPT & Claude accounts across all drives
+│   ├── repair-codex-bundled-plugins.ps1   # Repairs OpenAI.Codex bundled plugins (browser/app-tools) & AGENTS.md rule
 │   ├── register-codex-router.ps1          # Registers / resets Multi-GPT Router (codex://)
 │   ├── register-claude-router.ps1         # Registers / resets Multi-Claude Router (claude://)
 │   └── configure-claude-privacy.ps1       # Max telemetry opt-out, drive junction & metadata for multi-claude

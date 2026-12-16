@@ -264,13 +264,18 @@ Check the result:
 
 ### Step 4 — Final Audit & Summary
 
-1. **Audit configured profiles:**
-   - **Multi-GPT:** Run `multi-gpt doctor` and `multi-gpt list`. Verify for every profile: Start Menu `.lnk` exists in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\` with exact `<Display Name>` + `AppUserModelID = MultiGPT.<id>`, `icon.ico`, `config.toml` (`hasBOM = False`, `cli_auth_credentials_store = "file"`, `[windows] sandbox = "unelevated"`, analytics/feedback/otel disabled), and `codex-<id> login status`.
+1. **Repair Codex bundled plugins (if Multi-GPT was configured):**
+   - Run the bundled plugin repair script so `browser@openai-bundled` and `codex-app-tools@openai-bundled` are installed cleanly even on Windows Home / EFS-disabled drives (bypasses WindowsApps `errno 6000` EFS copy failures) and `<CODEX_HOME>\AGENTS.md` instructs Codex Desktop to use its native `node_repl` browser service rather than synced Claude `mcp__Claude_Browser__*` skills:
+     ```powershell
+     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\repair-codex-bundled-plugins.ps1
+     ```
+2. **Audit configured profiles:**
+   - **Multi-GPT:** Run `multi-gpt doctor` and `multi-gpt list`. Verify for every profile: Start Menu `.lnk` exists in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\` with exact `<Display Name>` + `AppUserModelID = MultiGPT.<id>`, `icon.ico`, `config.toml` (`hasBOM = False`, `cli_auth_credentials_store = "file"`, `[windows] sandbox = "unelevated"`, analytics/feedback/otel disabled), `plugins\cache\openai-bundled\browser\*\scripts\browser-service.mjs`, `AGENTS.md`, and `codex-<id> login status`.
    - **Multi-Claude:** Run `multi-claude doctor` and `multi-claude list`. Verify for every profile: Start Menu `.lnk` exists in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\` with exact `<Display Name>` + colored `icon.ico` + `AppUserModelID = MultiClaude.<id>`, `<dataDir>\.claude\settings.json` has all 8 telemetry opt-out env vars (`hasBOM = False`), and `profile.json` exists for `Multi-Claude Router`.
-2. **Do NOT launch Desktop GUI windows from the agent shell.**
-3. **Deliver a concise final summary table** showing:
+3. **Do NOT launch Desktop GUI windows from the agent shell.**
+4. **Deliver a concise final summary table** showing:
    - `Client | Instance | Display Name | Start Menu Shortcut | Color | Account / Status | Data Path | Terminal Command`
-4. Include quick reminders:
+5. Include quick reminders:
    - Open the Start Menu shortcuts directly on the desktop and pin the colored icons to the taskbar.
    - Run simultaneous terminals via `codex-<id>` and/or `multi-claude code <id>`.
    - For ChatGPT workspace switching (Business/Team ↔ Personal): `--device-auth` binds one account/workspace type at a time; switching requires generating a new token (`codex-<id> login --device-auth`).
